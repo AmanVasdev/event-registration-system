@@ -23,13 +23,20 @@ class StaffAssignment(db.Model):
         nullable=False
     )
 
+    assigned_by = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id"),
+        nullable=True
+    )
+
     assigned_at = db.Column(
         db.DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         nullable=False
     )
 
-    user = db.relationship("User", backref="staff_assignments")
+    user = db.relationship("User", foreign_keys=[user_id], backref="staff_assignments")
+    assigner = db.relationship("User", foreign_keys=[assigned_by])
     session = db.relationship("Session", backref="staff_assignments")
 
     __table_args__ = (

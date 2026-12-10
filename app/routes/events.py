@@ -1,12 +1,11 @@
 
-from datetime import datetime
-
-from flask import Blueprint, render_template, redirect, url_for, flash, request
+from flask import Blueprint, current_app, render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
 
 from app.extensions import db
 from app.models import Event
 from app.routes.decorators import role_required
+from app.utils.datetime_utils import parse_form_datetime
 
 
 events = Blueprint("events", __name__)
@@ -45,8 +44,8 @@ def create_event():
             return render_template("events/create.html")
 
         try:
-            start_date = datetime.fromisoformat(start_date_raw)
-            end_date = datetime.fromisoformat(end_date_raw)
+            start_date = parse_form_datetime(start_date_raw)
+            end_date = parse_form_datetime(end_date_raw)
         except ValueError:
             flash("Please enter valid dates.", "danger")
             return render_template("events/create.html")
@@ -72,6 +71,7 @@ def create_event():
 
         except Exception:
             db.session.rollback()
+            current_app.logger.exception("Failed to create event.")
             flash("Unable to create event. Please try again.", "danger")
 
     return render_template("events/create.html")
@@ -98,8 +98,8 @@ def edit_event(event_id):
             return render_template("events/edit.html", event=event)
 
         try:
-            start_date = datetime.fromisoformat(start_date_raw)
-            end_date = datetime.fromisoformat(end_date_raw)
+            start_date = parse_form_datetime(start_date_raw)
+            end_date = parse_form_datetime(end_date_raw)
         except ValueError:
             flash("Please enter valid dates.", "danger")
             return render_template("events/edit.html", event=event)
@@ -120,6 +120,7 @@ def edit_event(event_id):
             return redirect(url_for("events.list_events"))
         except Exception:
             db.session.rollback()
+            current_app.logger.exception("Failed to update event %s.", event_id)
             flash("Unable to update event. Please try again.", "danger")
 
     return render_template("events/edit.html", event=event)

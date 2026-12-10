@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}500 Server Error | Event Registration System{% endblock %}
+{% block content %}
+<div class="row justify-content-center my-5">
+    <div class="col-md-6">
+        <div class="card shadow-sm border-0 text-center p-4">
+            <h1 class="display-5 fw-bold text-danger">500</h1>
+            <h4 class="mb-3">Something Went Wrong</h4>
+            <p class="text-muted">An unexpected error occurred on the server. Please try again shortly.</p>
+            <div>
+                <a href="{{ url_for('home') }}" class="btn btn-primary">Return Home</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

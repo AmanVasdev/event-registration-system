@@ -44,7 +44,8 @@ class CapacityAlert(db.Model):
             "unique_unresolved_capacity_alert",
             "session_id",
             unique=True,
-            postgresql_where=(resolved_at.is_(None))
+            postgresql_where=(resolved_at.is_(None)),
+            sqlite_where=(resolved_at.is_(None)),
         ),
     )
 

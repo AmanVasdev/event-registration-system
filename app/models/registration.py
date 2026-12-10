@@ -1,7 +1,6 @@
-
 from datetime import datetime, timezone
 
-from sqlalchemy import CheckConstraint, UniqueConstraint
+from sqlalchemy import CheckConstraint, Index, text
 
 from app.extensions import db
 
@@ -34,6 +33,10 @@ class Registration(db.Model):
     )
 
     expires_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    confirmed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    checked_in_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    cancelled_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    expired_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     created_at = db.Column(
         db.DateTime(timezone=True),
@@ -48,10 +51,13 @@ class Registration(db.Model):
             "status IN ('reserved', 'confirmed', 'checked_in', 'cancelled', 'expired')",
             name="check_registration_status"
         ),
-        UniqueConstraint(
+        Index(
+            "unique_active_attendee_per_session",
             "session_id",
             "attendee_email",
-            name="unique_attendee_per_session"
+            unique=True,
+            postgresql_where=text("status IN ('reserved', 'confirmed', 'checked_in')"),
+            sqlite_where=text("status IN ('reserved', 'confirmed', 'checked_in')"),
         ),
     )
 
