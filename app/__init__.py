@@ -48,6 +48,9 @@ def create_app():
     # Register organizer routes
     from app.routes.organizer import organizer
     app.register_blueprint(organizer)
+    # Register event routes
+    from app.routes.events import events
+    app.register_blueprint(events)
 
     # Health-check route
     @app.get("/health")
