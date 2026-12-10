@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}New Registration | Event Registration System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="mb-4">Create Registration</h2>
+
+                {% if session_stats %}
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="session_id" class="form-label">Session *</label>
+                        <select id="session_id" name="session_id" class="form-select" required>
+                            <option value="">Select a session...</option>
+                            {% for item in session_stats %}
+                            {% set s = item.session %}
+                            <option value="{{ s.id }}"
+                                {{ "selected" if selected_session_id == s.id else "" }}>
+                                {{ s.event.title }} &mdash; {{ s.title }} ({{ item.remaining }}/{{ s.capacity }} open)
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="attendee_name" class="form-label">Attendee Name *</label>
+                        <input type="text" id="attendee_name" name="attendee_name" class="form-control" maxlength="120"
+                            value="{{ request.form.get('attendee_name', '') }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="attendee_email" class="form-label">Attendee Email *</label>
+                        <input type="email" id="attendee_email" name="attendee_email" class="form-control" maxlength="255"
+                            value="{{ request.form.get('attendee_email', '') }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="note" class="form-label">Initial Note (Optional)</label>
+                        <textarea id="note" name="note" class="form-control" rows="2"
+                            placeholder="Optional context for audit history">{{ request.form.get('note', '') }}</textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Reserve Seat</button>
+                </form>
+                {% else %}
+                <p class="text-muted mb-0">No accessible sessions are available to create registrations.</p>
+                {% endif %}
+
+                <a href="{{ url_for('registrations.list_registrations') }}" class="btn btn-outline-secondary w-100 mt-3">
+                    Back to Registrations
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

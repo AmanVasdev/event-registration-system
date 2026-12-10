@@ -90,12 +90,30 @@ def create_app(test_config=None):
     from app.routes.sessions import sessions_bp
     app.register_blueprint(sessions_bp)
 
+    from app.routes.public import public_bp
+    app.register_blueprint(public_bp)
+
+    from app.routes.registrations import registrations_bp
+    app.register_blueprint(registrations_bp)
+
+    from app.routes.alerts import alerts_bp
+    app.register_blueprint(alerts_bp)
+
+    # CLI command for scheduled/manual reservation expiry
+    @app.cli.command("expire-reservations")
+    def expire_reservations_command():
+        """Expire overdue reserved registrations and free seats."""
+        from app.services.registration_service import expire_stale_reservations
+
+        count = expire_stale_reservations(commit=True)
+        print(f"Expired {count} reservation(s).")
+
     # Root route
     @app.get("/")
     def home():
         if current_user.is_authenticated:
             return redirect(url_for("dashboard.index"))
-        return redirect(url_for("auth.login"))
+        return redirect(url_for("public.public_events"))
 
     # Health-check route
     @app.get("/health")

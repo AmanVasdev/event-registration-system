@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}{{ reg.attendee_name }} | Registration Details{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h2 class="mb-1">{{ reg.attendee_name }}</h2>
+        <p class="text-muted mb-0">{{ reg.attendee_email }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('sessions.session_detail', session_id=reg.session_id) }}" class="btn btn-outline-primary">
+            View Session
+        </a>
+        <a href="{{ url_for('registrations.list_registrations') }}" class="btn btn-outline-secondary">
+            All Registrations
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Registration Summary</h5>
+                <dl class="row mb-0 small">
+                    <dt class="col-5 text-muted">Event</dt>
+                    <dd class="col-7">{{ reg.session.event.title }}</dd>
+
+                    <dt class="col-5 text-muted">Session</dt>
+                    <dd class="col-7">{{ reg.session.title }}</dd>
+
+                    <dt class="col-5 text-muted">Status</dt>
+                    <dd class="col-7">
+                        {% set badge_map = {
+                            'reserved': 'bg-warning text-dark',
+                            'confirmed': 'bg-info text-dark',
+                            'checked_in': 'bg-success',
+                            'cancelled': 'bg-secondary',
+                            'expired': 'bg-danger'
+                        } %}
+                        <span class="badge {{ badge_map.get(reg.status, 'bg-secondary') }}">
+                            {{ reg.status | replace('_', ' ') | title }}
+                        </span>
+                    </dd>
+
+                    <dt class="col-5 text-muted">Reserved At</dt>
+                    <dd class="col-7">{{ reg.reserved_at | format_dt }}</dd>
+
+                    {% if reg.expires_at %}
+                    <dt class="col-5 text-muted">Hold Expires At</dt>
+                    <dd class="col-7">
+                        {{ reg.expires_at | format_dt }}
+                        {% if remaining_hold_seconds is not none %}
+                        <div class="text-muted">({{ (remaining_hold_seconds // 60) }}m {{ remaining_hold_seconds % 60 }}s left)</div>
+                        {% endif %}
+                    </dd>
+                    {% endif %}
+
+                    {% if reg.confirmed_at %}
+                    <dt class="col-5 text-muted">Confirmed At</dt>
+                    <dd class="col-7">{{ reg.confirmed_at | format_dt }}</dd>
+                    {% endif %}
+
+                    {% if reg.checked_in_at %}
+                    <dt class="col-5 text-muted">Checked In At</dt>
+                    <dd class="col-7">{{ reg.checked_in_at | format_dt }}</dd>
+                    {% endif %}
+
+                    {% if reg.cancelled_at %}
+                    <dt class="col-5 text-muted">Cancelled At</dt>
+                    <dd class="col-7">{{ reg.cancelled_at | format_dt }}</dd>
+                    {% endif %}
+
+                    {% if reg.expired_at %}
+                    <dt class="col-5 text-muted">Expired At</dt>
+                    <dd class="col-7">{{ reg.expired_at | format_dt }}</dd>
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Update Status</h5>
+                {% if available_actions %}
+                <form method="POST" action="{{ url_for('registrations.transition_registration_route', reg_id=reg.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="note" class="form-label small">Note (optional)</label>
+                        <input type="text" id="note" name="note" class="form-control form-control-sm"
+                            placeholder="Reason or front-of-house note...">
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for action in available_actions %}
+                        {% set btn_class = {
+                            'confirmed': 'btn-primary',
+                            'checked_in': 'btn-success',
+                            'cancelled': 'btn-outline-danger'
+                        }.get(action, 'btn-secondary') %}
+                        <button type="submit" name="new_status" value="{{ action }}" class="btn {{ btn_class }} btn-sm">
+                            Mark {{ action | replace('_', ' ') | title }}
+                        </button>
+                        {% endfor %}
+                    </div>
+                </form>
+                {% else %}
+                <p class="text-muted small mb-0">
+                    This registration is in a terminal state (<strong>{{ reg.status | replace('_', ' ') }}</strong>) and cannot change status.
+                </p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Add Timeline Note</h5>
+                <form method="POST" action="{{ url_for('registrations.add_note_route', reg_id=reg.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-2">
+                        <textarea name="note" class="form-control form-control-sm" rows="2"
+                            placeholder="Add an immutable note to the audit history..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Append Note</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Immutable Audit History</h5>
+                <span class="badge bg-light text-dark border">Append-only</span>
+            </div>
+            <div class="card-body">
+                {% if history_items %}
+                <div class="list-group list-group-flush">
+                    {% for item in history_items %}
+                    <div class="list-group-item px-0 py-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <div>
+                                {% if item.old_status is none %}
+                                <span class="badge bg-primary">Created &rarr; {{ item.new_status | replace('_', ' ') | title }}</span>
+                                {% elif item.old_status == item.new_status %}
+                                <span class="badge bg-secondary">Note ({{ item.new_status | replace('_', ' ') | title }})</span>
+                                {% else %}
+                                <span class="badge bg-dark">
+                                    {{ item.old_status | replace('_', ' ') | title }} &rarr; {{ item.new_status | replace('_', ' ') | title }}
+                                </span>
+                                {% endif %}
+                            </div>
+                            <small class="text-muted">{{ item.changed_at | format_dt }}</small>
+                        </div>
+                        <div class="small text-muted mb-1">
+                            <strong>Actor:</strong>
+                            {{ item.actor.name ~ ' (' ~ item.actor.role ~ ')' if item.actor else 'System / Public Self-Service' }}
+                        </div>
+                        {% if item.note %}
+                        <div class="small bg-light rounded p-2 mt-1">{{ item.note }}</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">No history events recorded.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

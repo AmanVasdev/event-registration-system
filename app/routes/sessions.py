@@ -11,6 +11,10 @@ from app.services.exceptions import (
     PermissionDeniedError,
     ValidationError,
 )
+from app.services.registration_service import (
+    expire_stale_reservations,
+    get_session_registrations,
+)
 from app.services.session_service import (
     create_session,
     delete_session,
@@ -119,12 +123,14 @@ def session_detail(session_id):
     except PermissionDeniedError:
         abort(403)
 
+    expire_stale_reservations(session_id=session_obj.id, commit=True)
     occupied = get_session_occupied_count(session_obj.id)
     assignments = list_assignments_for_session(session_obj.id)
     assigned_user_ids = {a.user_id for a in assignments}
     available_staff = [
         staff for staff in list_active_staff() if staff.id not in assigned_user_ids
     ]
+    registrations = get_session_registrations(session_obj.id, current_user)
 
     return render_template(
         "sessions/detail.html",
@@ -133,6 +139,7 @@ def session_detail(session_id):
         remaining=max(0, session_obj.capacity - occupied),
         assignments=assignments,
         available_staff=available_staff,
+        registrations=registrations,
     )
 
 

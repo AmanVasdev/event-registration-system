@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Register: {{ session_obj.title }} | Event Registration System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <div class="mb-3">
+                    <span class="badge bg-light text-dark border mb-2">{{ session_obj.event.title }}</span>
+                    <h2 class="mb-1">{{ session_obj.title }}</h2>
+                    <p class="text-muted small mb-0">
+                        {{ session_obj.location }} &middot;
+                        {{ session_obj.start_time | format_dt }} &mdash; {{ session_obj.end_time | format_dt }}
+                    </p>
+                </div>
+
+                {% if session_obj.description %}
+                <p class="text-secondary">{{ session_obj.description }}</p>
+                {% endif %}
+
+                <div class="alert {{ 'alert-danger' if remaining == 0 else 'alert-info' }} d-flex justify-content-between align-items-center">
+                    <span>
+                        {% if remaining == 0 %}
+                        This session is currently full ({{ occupied }} / {{ session_obj.capacity }} seats).
+                        {% else %}
+                        <strong>{{ remaining }}</strong> of {{ session_obj.capacity }} seats available.
+                        Reservations hold for {{ hold_minutes }} minutes.
+                        {% endif %}
+                    </span>
+                </div>
+
+                {% if created_registration %}
+                <div class="card bg-success-subtle border-success mb-3">
+                    <div class="card-body">
+                        <h5 class="card-title text-success">Reservation Confirmed in Queue</h5>
+                        <p class="mb-1"><strong>Attendee:</strong> {{ created_registration.attendee_name }} ({{ created_registration.attendee_email }})</p>
+                        <p class="mb-1"><strong>Status:</strong> <span class="badge bg-warning text-dark">Reserved</span></p>
+                        <p class="mb-0 small text-muted">Hold expires at {{ created_registration.expires_at | format_dt }}.</p>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if remaining > 0 %}
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="attendee_name" class="form-label">Full Name *</label>
+                        <input type="text" id="attendee_name" name="attendee_name" class="form-control" maxlength="120"
+                            value="{{ '' if created_registration else request.form.get('attendee_name', '') }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="attendee_email" class="form-label">Email Address *</label>
+                        <input type="email" id="attendee_email" name="attendee_email" class="form-control" maxlength="255"
+                            value="{{ '' if created_registration else request.form.get('attendee_email', '') }}" required>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Reserve Seat</button>
+                </form>
+                {% endif %}
+
+                <a href="{{ url_for('public.public_events') }}" class="btn btn-outline-secondary w-100 mt-3">
+                    Back to All Events
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

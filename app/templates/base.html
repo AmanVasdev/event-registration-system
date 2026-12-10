@@ -34,14 +34,35 @@
                             <a class="nav-link" href="{{ url_for('sessions.list_sessions') }}">Sessions</a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('registrations.list_registrations') }}">Registrations</a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link" href="{{ url_for('organizer.create_staff') }}">Staff</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link d-flex align-items-center gap-1" href="{{ url_for('alerts.list_alerts') }}">
+                                Alerts
+                                {% if active_alert_count > 0 %}
+                                <span class="badge rounded-pill bg-danger">{{ active_alert_count }}</span>
+                                {% endif %}
+                            </a>
                         </li>
                         {% elif current_user.role == 'staff' %}
                         <li class="nav-item">
                             <a class="nav-link" href="{{ url_for('sessions.list_sessions') }}">My Sessions</a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('registrations.list_registrations') }}">Registrations</a>
+                        </li>
                         {% endif %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('public.public_events') }}">Public Page</a>
+                        </li>
                         {% block nav_links %}{% endblock %}
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('public.public_events') }}">Upcoming Events</a>
+                        </li>
                     {% endif %}
                 </ul>
 

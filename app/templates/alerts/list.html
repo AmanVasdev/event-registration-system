@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Capacity Alerts | Event Registration System{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-0">Capacity Alerts</h2>
+        <p class="text-muted small mb-0">
+            Alerts appear when a session reaches 100% capacity, and reappear if seats reopen and fill back up.
+        </p>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Active Alerts ({{ active | length }})</h5>
+    </div>
+    <div class="card-body">
+        {% if active %}
+        <div class="list-group list-group-flush">
+            {% for alert in active %}
+            <div class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <div class="fw-semibold text-danger">
+                        {{ alert.session.title }} ({{ alert.session.event.title }})
+                    </div>
+                    <div class="small text-muted">
+                        Capacity: {{ alert.session.capacity }} seats &middot; Triggered at {{ alert.created_at | format_dt }}
+                    </div>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('sessions.session_detail', session_id=alert.session_id) }}"
+                        class="btn btn-sm btn-outline-primary">Open Session</a>
+                    <form method="POST" action="{{ url_for('alerts.dismiss_alert_route', alert_id=alert.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Dismiss</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">No active capacity alerts right now.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% if dismissed %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+        <h6 class="mb-0 text-muted">Dismissed (Still at Capacity)</h6>
+    </div>
+    <div class="card-body">
+        <ul class="list-group list-group-flush">
+            {% for alert in dismissed %}
+            <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <div>
+                    <a href="{{ url_for('sessions.session_detail', session_id=alert.session_id) }}" class="text-decoration-none">
+                        {{ alert.session.title }}
+                    </a>
+                    <span class="small text-muted">({{ alert.session.event.title }})</span>
+                </div>
+                <span class="small text-muted">Dismissed {{ alert.dismissed_at | format_dt }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+
+{% if resolved %}
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+        <h6 class="mb-0 text-muted">Recently Resolved Alerts</h6>
+    </div>
+    <div class="card-body">
+        <ul class="list-group list-group-flush">
+            {% for alert in resolved %}
+            <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <span>{{ alert.session.title }} ({{ alert.session.event.title }})</span>
+                <span class="small text-muted">Resolved {{ alert.resolved_at | format_dt }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
