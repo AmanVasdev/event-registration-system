@@ -23,12 +23,33 @@ def create_app():
 
     # Register database models
     from app import models
+    from app.models import User
+
+    # Configure Flask-Login
+    @login_manager.user_loader
+    def load_user(user_id):
+        try:
+            return db.session.get(User, int(user_id))
+        except (ValueError, TypeError):
+            return None
 
     migrate.init_app(app, db)
     login_manager.init_app(app)
     csrf.init_app(app)
 
-    # Temporary health-check route
+    # Register authentication routes
+    from app.routes.auth import auth
+    app.register_blueprint(auth)
+
+    # Register dashboard routes
+    from app.routes.dashboard import dashboard
+    app.register_blueprint(dashboard)
+    
+    # Register organizer routes
+    from app.routes.organizer import organizer
+    app.register_blueprint(organizer)
+
+    # Health-check route
     @app.get("/health")
     def health():
         return jsonify({
