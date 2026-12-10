@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Import Registrations CSV | {{ session_obj.title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="mb-1">Bulk Import Registrations (CSV)</h2>
+        <p class="text-muted small mb-0">
+            Session: <strong>{{ session_obj.title }}</strong> ({{ session_obj.event.title }})
+        </p>
+    </div>
+    <a href="{{ url_for('sessions.session_detail', session_id=session_obj.id) }}" class="btn btn-outline-secondary">
+        Back to Session
+    </a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h5 class="card-title mb-3">Upload CSV File</h5>
+                <p class="small text-muted">
+                    Required columns: <code>attendee_name</code> (or <code>name</code>) and
+                    <code>attendee_email</code> (or <code>email</code>).
+                    Valid rows are created as reservations even if other rows are duplicates or rejected.
+                </p>
+
+                <pre class="bg-light p-2 rounded small border">attendee_name,attendee_email
+Alice Johnson,alice@example.com
+Bob Smith,bob@example.com</pre>
+
+                <form method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="csv_file" class="form-label">Select CSV File *</label>
+                        <input type="file" id="csv_file" name="csv_file" accept=".csv,text/csv" class="form-control" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Upload &amp; Import</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0">Per-Row Import Report</h5>
+            </div>
+            <div class="card-body">
+                {% if report %}
+                <div class="row text-center g-2 mb-3">
+                    <div class="col-3">
+                        <div class="p-2 bg-light rounded">
+                            <div class="small text-muted">Total</div>
+                            <div class="fw-bold fs-5">{{ report.counts.total }}</div>
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="p-2 bg-success-subtle rounded">
+                            <div class="small text-success">Created</div>
+                            <div class="fw-bold fs-5 text-success">{{ report.counts.created }}</div>
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="p-2 bg-warning-subtle rounded">
+                            <div class="small text-warning-emphasis">Duplicate</div>
+                            <div class="fw-bold fs-5 text-warning-emphasis">{{ report.counts.duplicate }}</div>
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="p-2 bg-danger-subtle rounded">
+                            <div class="small text-danger">Rejected</div>
+                            <div class="fw-bold fs-5 text-danger">{{ report.counts.rejected }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Row</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Outcome</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in report.rows %}
+                            <tr>
+                                <td>{{ r.row }}</td>
+                                <td>{{ r.name or "—" }}</td>
+                                <td>{{ r.email or "—" }}</td>
+                                <td>
+                                    {% if r.outcome == 'created' %}
+                                    <span class="badge bg-success">Created</span>
+                                    {% elif r.outcome == 'duplicate' %}
+                                    <span class="badge bg-warning text-dark">Duplicate</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">Rejected</span>
+                                    {% endif %}
+                                </td>
+                                <td class="small">{{ r.reason }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">Upload a CSV file to see row-by-row results here.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,10 +1,11 @@
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.extensions import db
 from app.models import Event
 from app.routes.decorators import role_required
 from app.services.capacity_alert_service import get_session_occupied_count
+from app.services.csv_service import export_session_checkin_csv, import_registrations_csv
 from app.services.exceptions import (
     ConflictError,
     NotFoundError,
@@ -249,3 +250,52 @@ def remove_staff_route(session_id, user_id):
         abort(403)
 
     return redirect(url_for("sessions.session_detail", session_id=session_id))
+
+
+@sessions_bp.route("/sessions/<int:session_id>/import-csv", methods=["GET", "POST"])
+@role_required("organizer")
+def import_csv_route(session_id):
+    try:
+        session_obj = get_session_for_user(session_id, current_user)
+    except NotFoundError:
+        abort(404)
+
+    report = None
+    if request.method == "POST":
+        file_storage = request.files.get("csv_file")
+        try:
+            report = import_registrations_csv(session_obj.id, file_storage, current_user)
+            c = report["counts"]
+            flash(
+                f"CSV processed: {c['created']} created, {c['duplicate']} duplicate, {c['rejected']} rejected.",
+                "info",
+            )
+        except NotFoundError:
+            abort(404)
+        except PermissionDeniedError:
+            abort(403)
+        except (ValidationError, ConflictError) as exc:
+            flash(str(exc), "danger")
+
+    return render_template(
+        "sessions/import_csv.html",
+        session_obj=session_obj,
+        report=report,
+    )
+
+
+@sessions_bp.route("/sessions/<int:session_id>/export-csv")
+@login_required
+def export_csv_route(session_id):
+    try:
+        filename, content = export_session_checkin_csv(session_id, current_user)
+    except NotFoundError:
+        abort(404)
+    except PermissionDeniedError:
+        abort(403)
+
+    return Response(
+        content,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
