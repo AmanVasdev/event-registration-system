@@ -2,182 +2,152 @@
 
 ## 1. Tables, Columns and Data Types
 
-The database uses PostgreSQL. I have divided the system into separate tables to keep the data organized and reduce unnecessary duplication.
+The database uses PostgreSQL (`DateTime(timezone=True)` for all timestamps, stored in UTC).
 
-### 1. Users
+### 1. `users`
 
-Stores the accounts of organizers and check-in staff.
+Stores accounts of organizers and check-in staff.
 
-| Column | Data Type | Purpose |
+| Column | Data Type | Constraints / Purpose |
 |---|---|---|
-| id | Integer (Primary Key) | Unique user ID |
-| name | VARCHAR(120) | User's full name |
-| email | VARCHAR(255) | Login email |
-| password_hash | VARCHAR(255) | Securely hashed password |
-| role | VARCHAR(30) | Organizer or check-in staff |
-| created_at | TIMESTAMP | Account creation time |
-| updated_at | TIMESTAMP | Last update time |
+| `id` | Integer | Primary Key |
+| `name` | VARCHAR(120) | NOT NULL, user's full name |
+| `email` | VARCHAR(255) | UNIQUE, indexed, NOT NULL |
+| `password_hash` | VARCHAR(255) | NOT NULL, Werkzeug password hash |
+| `role` | VARCHAR(20) | NOT NULL, `CHECK (role IN ('organizer', 'staff'))` |
+| `is_active` | BOOLEAN | NOT NULL, default `True` |
+| `created_at` | TIMESTAMP WITH TIME ZONE | NOT NULL |
 
-### 2. Events
+### 2. `events`
 
-Stores the main information about each event.
+Stores conferences/workshops managed by organizers.
 
-| Column | Data Type | Purpose |
+| Column | Data Type | Constraints / Purpose |
 |---|---|---|
-| id | Integer (Primary Key) | Unique event ID |
-| title | VARCHAR(200) | Event name |
-| description | TEXT | Event description |
-| location | VARCHAR(255) | Event location |
-| start_date | TIMESTAMP | Event start |
-| end_date | TIMESTAMP | Event end |
-| is_archived | BOOLEAN | Whether the event is archived |
-| created_by | Integer (Foreign Key) | Organizer who created it |
-| created_at | TIMESTAMP | Creation time |
-| updated_at | TIMESTAMP | Last update time |
+| `id` | Integer | Primary Key |
+| `title` | VARCHAR(200) | NOT NULL |
+| `description` | TEXT | Nullable |
+| `venue` | VARCHAR(255) | NOT NULL |
+| `start_date` | TIMESTAMP WITH TIME ZONE | NOT NULL |
+| `end_date` | TIMESTAMP WITH TIME ZONE | NOT NULL |
+| `is_archived` | BOOLEAN | NOT NULL, default `False` |
+| `created_by` | Integer | FK -> `users.id`, NOT NULL |
+| `created_at` | TIMESTAMP WITH TIME ZONE | NOT NULL |
 
-### 3. Sessions
+### 3. `sessions`
 
-An event can contain multiple sessions. This table stores their individual details.
+Individual scheduled sessions inside an event.
 
-| Column | Data Type | Purpose |
+| Column | Data Type | Constraints / Purpose |
 |---|---|---|
-| id | Integer (Primary Key) | Unique session ID |
-| event_id | Integer (Foreign Key) | Parent event |
-| title | VARCHAR(200) | Session name |
-| location | VARCHAR(255) | Session location |
-| start_time | TIMESTAMP | Session start |
-| end_time | TIMESTAMP | Session end |
-| capacity | Integer | Maximum allowed registrations |
-| created_at | TIMESTAMP | Creation time |
-| updated_at | TIMESTAMP | Last update time |
+| `id` | Integer | Primary Key |
+| `event_id` | Integer | FK -> `events.id`, indexed, NOT NULL |
+| `title` | VARCHAR(200) | NOT NULL |
+| `description` | TEXT | Nullable |
+| `start_time` | TIMESTAMP WITH TIME ZONE | NOT NULL |
+| `end_time` | TIMESTAMP WITH TIME ZONE | NOT NULL, `CHECK (end_time > start_time)` |
+| `location` | VARCHAR(255) | NOT NULL |
+| `capacity` | Integer | NOT NULL, `CHECK (capacity > 0)` |
+| `created_at` | TIMESTAMP WITH TIME ZONE | NOT NULL |
 
-### 4. Registrations
+### 4. `registrations`
 
-Stores attendee registrations for individual sessions.
+Stores attendee registrations per session and lifecycle timestamps.
 
-| Column | Data Type | Purpose |
+| Column | Data Type | Constraints / Purpose |
 |---|---|---|
-| id | Integer (Primary Key) | Unique registration ID |
-| session_id | Integer (Foreign Key) | Registered session |
-| attendee_name | VARCHAR(120) | Attendee name |
-| attendee_email | VARCHAR(255) | Attendee email |
-| status | VARCHAR(20) | Current registration status |
-| reserved_at | TIMESTAMP | Reservation time |
-| expires_at | TIMESTAMP, Nullable | Reservation expiry time |
-| confirmed_at | TIMESTAMP, Nullable | Confirmation time |
-| checked_in_at | TIMESTAMP, Nullable | Check-in time |
-| cancelled_at | TIMESTAMP, Nullable | Cancellation time |
-| created_at | TIMESTAMP | Creation time |
-| updated_at | TIMESTAMP | Last update time |
+| `id` | Integer | Primary Key |
+| `session_id` | Integer | FK -> `sessions.id`, indexed, NOT NULL |
+| `attendee_name` | VARCHAR(120) | NOT NULL |
+| `attendee_email` | VARCHAR(255) | Indexed, NOT NULL |
+| `status` | VARCHAR(20) | NOT NULL, `CHECK (status IN ('reserved', 'confirmed', 'checked_in', 'cancelled', 'expired'))` |
+| `reserved_at` | TIMESTAMP WITH TIME ZONE | NOT NULL |
+| `expires_at` | TIMESTAMP WITH TIME ZONE | Nullable (set for `reserved`, cleared on confirmation/cancellation) |
+| `confirmed_at` | TIMESTAMP WITH TIME ZONE | Nullable |
+| `checked_in_at` | TIMESTAMP WITH TIME ZONE | Nullable |
+| `cancelled_at` | TIMESTAMP WITH TIME ZONE | Nullable |
+| `expired_at` | TIMESTAMP WITH TIME ZONE | Nullable |
+| `created_at` | TIMESTAMP WITH TIME ZONE | NOT NULL |
 
-The possible statuses are reserved, confirmed, checked-in, cancelled and expired.
+Partial unique index `unique_active_attendee_per_session` on `(session_id, attendee_email)` `WHERE status IN ('reserved', 'confirmed', 'checked_in')` prevents active double-registration while allowing an attendee whose prior reservation was cancelled or expired to reserve again with a fresh row.
 
-### 5. Staff Assignments
+### 5. `staff_assignments`
 
-Connects check-in staff to sessions.
+Connects check-in staff to assigned sessions.
 
-| Column | Data Type | Purpose |
+| Column | Data Type | Constraints / Purpose |
 |---|---|---|
-| id | Integer (Primary Key) | Unique assignment ID |
-| user_id | Integer (Foreign Key) | Assigned staff member |
-| session_id | Integer (Foreign Key) | Assigned session |
-| assigned_by | Integer (Foreign Key) | User who made the assignment |
-| assigned_at | TIMESTAMP | Assignment time |
+| `id` | Integer | Primary Key |
+| `user_id` | Integer | FK -> `users.id`, NOT NULL |
+| `session_id` | Integer | FK -> `sessions.id`, NOT NULL |
+| `assigned_by` | Integer | FK -> `users.id`, Nullable |
+| `assigned_at` | TIMESTAMP WITH TIME ZONE | NOT NULL |
 
-### 6. Registration History
+Unique constraint `unique_staff_session_assignment` on `(user_id, session_id)`.
 
-Stores an audit trail of registration status changes.
+### 6. `registration_history`
 
-| Column | Data Type | Purpose |
+Append-only audit trail of registration creation, status transitions, and staff notes.
+
+| Column | Data Type | Constraints / Purpose |
 |---|---|---|
-| id | Integer (Primary Key) | Unique history ID |
-| registration_id | Integer (Foreign Key) | Related registration |
-| old_status | VARCHAR(20), Nullable | Previous status |
-| new_status | VARCHAR(20) | New status |
-| actor_id | Integer (Foreign Key), Nullable | User responsible |
-| note | TEXT, Nullable | Additional explanation |
-| created_at | TIMESTAMP | Time of change |
+| `id` | Integer | Primary Key |
+| `registration_id` | Integer | FK -> `registrations.id`, indexed, NOT NULL |
+| `old_status` | VARCHAR(20) | Nullable (`NULL` on initial creation) |
+| `new_status` | VARCHAR(20) | NOT NULL |
+| `changed_by` | Integer | FK -> `users.id`, Nullable (`NULL` for public or system expiry) |
+| `note` | TEXT | Nullable |
+| `changed_at` | TIMESTAMP WITH TIME ZONE | NOT NULL |
 
-This table is append-only so previous history is preserved.
+No update or delete routes exist for `registration_history`.
 
-### 7. Capacity Alerts
+### 7. `capacity_alerts`
 
-Stores alerts when a session reaches its registration capacity.
+Tracks full-capacity alerts per session so dismissed alerts stay hidden while full, resolve when seats reopen, and reappear if the session fills back up.
 
-| Column | Data Type | Purpose |
+| Column | Data Type | Constraints / Purpose |
 |---|---|---|
-| id | Integer (Primary Key) | Unique alert ID |
-| session_id | Integer (Foreign Key) | Related session |
-| dismissed_at | TIMESTAMP, Nullable | Time the alert was dismissed |
-| created_at | TIMESTAMP | Alert creation time |
+| `id` | Integer | Primary Key |
+| `session_id` | Integer | FK -> `sessions.id`, indexed, NOT NULL |
+| `created_at` | TIMESTAMP WITH TIME ZONE | NOT NULL |
+| `dismissed_at` | TIMESTAMP WITH TIME ZONE | Nullable |
+| `resolved_at` | TIMESTAMP WITH TIME ZONE | Nullable |
 
-An alert can be dismissed and a new alert can appear when the session becomes full again after capacity is freed and then filled again.
+Partial unique index `unique_unresolved_capacity_alert` on `(session_id)` `WHERE resolved_at IS NULL` guarantees at most one open alert per session at any time.
 
 ---
 
-## 2. Relationships
+## 2. Relationships (One-to-Many vs. Many-to-Many)
 
-The database contains the following relationships:
+- **Users -> Events:** One-to-many (`events.created_by`).
+- **Events -> Sessions:** One-to-many (`sessions.event_id`).
+- **Sessions -> Registrations:** One-to-many (`registrations.session_id`).
+- **Registrations -> Registration History:** One-to-many (`registration_history.registration_id`).
+- **Users <-> Sessions:** Many-to-many via `staff_assignments` (`user_id`, `session_id`).
+- **Sessions -> Capacity Alerts:** One-to-many (`capacity_alerts.session_id`).
 
-- **Users to Events:** One-to-many. One organizer can create multiple events.
-- **Events to Sessions:** One-to-many. One event can contain multiple sessions.
-- **Sessions to Registrations:** One-to-many. One session can have multiple registrations.
-- **Registrations to Registration History:** One-to-many. A registration can have multiple history records.
-- **Users to Sessions:** Many-to-many through the Staff Assignments table. A staff member can work on multiple sessions, and a session can have multiple assigned staff members.
-- **Sessions to Capacity Alerts:** One-to-many. A session can generate multiple capacity alerts over time.
+## 3. Database Constraints vs. Application-Level Constraints
 
-Foreign keys connect the related records and maintain referential integrity.
+### Database-enforced
+- Primary keys and foreign keys across all 7 tables.
+- `CHECK` constraints on `users.role`, `sessions.capacity > 0`, `sessions.end_time > start_time`, and `registrations.status`.
+- Unique constraints/indexes on `users.email`, `staff_assignments(user_id, session_id)`, active `registrations(session_id, attendee_email)`, and unresolved `capacity_alerts(session_id)`.
+- Row-level locking (`SELECT ... FOR UPDATE` on `sessions`) inside database transactions to prevent concurrent overbooking.
 
-## 3. Database Constraints and Application-Level Validation
-
-I have divided validation between the database and application code.
-
-### Database-enforced constraints
-
-- Primary keys ensure every record has a unique identity.
-- Foreign keys prevent references to non-existing users, events, sessions or registrations.
-- Unique email addresses prevent duplicate user accounts.
-- A unique constraint on session_id and attendee_email prevents duplicate attendee registrations for the same session.
-- A unique constraint on user_id and session_id prevents duplicate staff assignments.
-- NOT NULL constraints protect required fields.
-- CHECK constraints ensure capacity is positive and status values are valid.
-- Database transactions protect registration and capacity updates from partial completion.
-
-### Application-level constraints
-
-- Role-based permissions determine which users can perform specific actions.
-- Registration status transitions are validated against the allowed lifecycle.
-- Reservation expiry is checked using the configured holding period.
-- Session dates must be logically valid.
-- Business rules determine whether an event or session can be archived or modified.
-- CSV imports validate individual rows and report created, duplicate and rejected records.
-
-I use database constraints for rules that must remain correct regardless of how data is inserted. Application code handles business workflows that require more context and user-friendly error messages.
-
-For capacity management, the application locks the relevant session row inside a database transaction before checking available capacity and creating a registration. This prevents concurrent requests from exceeding the session limit.
+### Application-level
+- Role-based authorization (`organizer` vs `staff`) and session-level staff assignment checks.
+- Session start/end times bounded within parent event `start_date` and `end_date`, and blocking edits/registrations on archived events.
+- Registration status state-machine validation (`reserved -> confirmed -> checked_in`, `reserved/confirmed -> cancelled`, `reserved -> expired`) with explanatory rejection messages.
+- Automatic holding-window expiry calculation (`RESERVATION_HOLD_MINUTES`).
+- CSV row-by-row validation and partial-success reporting.
 
 ## 4. Deliberate Denormalisation
 
-I have avoided unnecessary denormalisation in the initial design.
+No seat-count column is stored on `sessions` or `events`. Occupied seat counts are computed directly from `registrations` (`status IN ('reserved', 'confirmed', 'checked_in')`) inside the locked transaction. This avoids drift between a cached counter and actual rows when reservations expire or cancel. Similarly, `registrations.status` represents the current state while `registration_history` records every transition and timestamp.
 
-For example, I do not store the registration count directly in the Events or Sessions table. The count can be calculated from the Registrations table using the statuses that occupy capacity.
+## 5. What Would Break First at 100x the Data?
 
-This avoids maintaining duplicate information and prevents inconsistencies when registrations are cancelled or expire.
-
-The dashboard can use aggregate SQL queries for its statistics. If performance becomes an issue later, frequently requested summaries could be cached or maintained using carefully controlled counters.
-
-## 5. What Could Break First at 100x the Data?
-
-At 100 times the current data volume, I would expect performance problems in a few areas:
-
-1. **Registration queries:** Searching and filtering large numbers of registrations could become slower. Proper indexes on session_id, attendee_email, status and relevant timestamps would help.
-
-2. **Dashboard queries:** Calculating statistics across a large registration history could become expensive. Aggregation, caching and precomputed summaries could improve performance.
-
-3. **CSV imports:** Large imports could consume significant memory and processing time. Batch processing would be more suitable.
-
-4. **Audit history:** The history table would grow continuously. Indexing, archiving older records and possibly partitioning could help.
-
-5. **Concurrent registrations:** Popular sessions could experience row-lock contention because multiple requests compete for the same capacity.
-
-I would first measure actual query performance using PostgreSQL query plans and application monitoring. I would then optimize the areas that show the biggest bottlenecks rather than introducing unnecessary complexity early.
+1. **Row-lock contention on popular `sessions`:** Serializing concurrent `create_registration` calls with `FOR UPDATE` on a single session row could create wait queues under extreme burst traffic.
+2. **Search and dashboard queries on `registrations`:** `ILIKE '%...%'` queries over `attendee_name` and `attendee_email`, and unindexed date-range scans on `checked_in_at` / `expired_at`, would become full/index scans; adding PostgreSQL `pg_trgm` GIN indexes and composite indexes `(session_id, status)` / `(checked_in_at)` would be the first remediation.
+3. **On-request expiry sweep:** Running `expire_stale_reservations()` across all sessions during list/dashboard requests would scan `registrations` frequently; adding a partial index on `(expires_at) WHERE status = 'reserved'` and moving periodic sweeps to a scheduled cron job (`flask expire-reservations`) would offload request latency.
+4. **Synchronous CSV import:** Large multi-thousand-row CSVs processed row-by-row in one HTTP request could hit Gunicorn request timeouts; background job queuing or batched inserts would be needed.

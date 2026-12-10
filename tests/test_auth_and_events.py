@@ -1,13 +1,27 @@
 from datetime import datetime, timedelta, timezone
 
+from app.extensions import db
 from app.models import Event, User
 from tests.conftest import login_as
 
 
-def test_health_endpoint(client):
+def test_health_and_error_pages(client, staff_user):
     resp = client.get("/health")
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "success"
+
+    not_found = client.get("/does-not-exist-xyz")
+    assert not_found.status_code == 404
+    assert b"Page Not Found" in not_found.data
+
+    login_as(client, staff_user.email)
+    forbidden = client.get("/events")
+    assert forbidden.status_code == 403
+    assert b"Access Forbidden" in forbidden.data
+
+    home = client.get("/", follow_redirects=False)
+    assert home.status_code == 302
+    assert "/dashboard" in home.location
 
 
 def test_login_and_role_redirects(client, organizer_user, staff_user):
@@ -104,12 +118,12 @@ def test_event_crud_archive_restore_and_validation(client, organizer_user, staff
         follow_redirects=True,
     )
     assert edit_resp.status_code == 200
-    assert Event.query.get(ev.id).title == "Dev Summit Updated"
+    assert db.session.get(Event, ev.id).title == "Dev Summit Updated"
 
     # Archive & block edit while archived
     arch = client.post(f"/events/{ev.id}/archive", follow_redirects=True)
     assert arch.status_code == 200
-    assert Event.query.get(ev.id).is_archived is True
+    assert db.session.get(Event, ev.id).is_archived is True
 
     edit_arch = client.get(f"/events/{ev.id}/edit", follow_redirects=True)
     assert b"Archived events cannot be edited." in edit_arch.data
@@ -117,7 +131,7 @@ def test_event_crud_archive_restore_and_validation(client, organizer_user, staff
     # Restore
     rest = client.post(f"/events/{ev.id}/restore", follow_redirects=True)
     assert rest.status_code == 200
-    assert Event.query.get(ev.id).is_archived is False
+    assert db.session.get(Event, ev.id).is_archived is False
 
     # Staff forbidden on event routes
     client.post("/logout")
