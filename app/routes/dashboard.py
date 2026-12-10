@@ -1,9 +1,8 @@
-
-from flask import Blueprint, redirect, url_for
-from flask_login import login_required, current_user
+from flask import Blueprint, redirect, render_template, url_for
+from flask_login import current_user, login_required
 
 from app.routes.decorators import role_required
-
+from app.services.dashboard_service import get_dashboard_data
 
 dashboard = Blueprint("dashboard", __name__)
 
@@ -23,10 +22,12 @@ def index():
 @dashboard.route("/organizer")
 @role_required("organizer")
 def organizer_dashboard():
-    return "<h1>Organizer Dashboard</h1><p>Welcome, Organizer!</p>"
+    data = get_dashboard_data(current_user)
+    return render_template("dashboard/organizer.html", data=data)
 
 
 @dashboard.route("/staff")
 @role_required("staff")
 def staff_dashboard():
-    return "<h1>Staff Dashboard</h1><p>Welcome, Check-in Staff!</p>"
+    data = get_dashboard_data(current_user)
+    return render_template("dashboard/staff.html", data=data)

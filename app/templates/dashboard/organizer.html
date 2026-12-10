@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}Organizer Dashboard | Event Registration System{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="mb-0">Organizer Dashboard</h2>
+        <p class="text-muted small mb-0">Live attendance, capacity utilization, and 14-day check-in trends.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('events.create_event') }}" class="btn btn-success btn-sm">+ New Event</a>
+        <a href="{{ url_for('registrations.list_registrations') }}" class="btn btn-outline-primary btn-sm">Registrations</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Sessions Happening Today</div>
+                <div class="display-6 fw-bold mt-1">{{ data.kpis.sessions_today }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Check-ins Today</div>
+                <div class="display-6 fw-bold text-success mt-1">{{ data.kpis.checkins_today }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Expired This Week</div>
+                <div class="display-6 fw-bold text-warning mt-1">{{ data.kpis.expired_this_week }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Sessions at Capacity</div>
+                <div class="display-6 fw-bold text-danger mt-1">{{ data.kpis.sessions_at_capacity }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0">Registrations by Status</h6>
+            </div>
+            <div class="card-body">
+                {% if data.kpis.total_registrations > 0 %}
+                <canvas id="statusChart" height="240"></canvas>
+                {% else %}
+                <p class="text-muted text-center my-5">No registration data yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0">Check-ins Over Last 14 Days</h6>
+            </div>
+            <div class="card-body">
+                <canvas id="checkins14dChart" height="240"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0">Session-wise Registrations vs. Capacity</h6>
+            </div>
+            <div class="card-body">
+                {% if data.session_stats %}
+                <canvas id="sessionChart" height="110"></canvas>
+                {% else %}
+                <p class="text-muted text-center my-4">No active sessions yet. Create an event and add sessions to view session charts.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0">Sessions Happening Today</h6>
+            </div>
+            <div class="card-body p-0">
+                {% if data.sessions_today %}
+                <ul class="list-group list-group-flush">
+                    {% for item in data.sessions_today %}
+                    {% set s = item.session %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}" class="fw-medium text-decoration-none">{{ s.title }}</a>
+                            <div class="small text-muted">{{ s.event.title }} &middot; {{ s.location }}</div>
+                        </div>
+                        <span class="badge {{ 'bg-danger' if item.is_full else 'bg-primary' }}">
+                            {{ item.occupied }}/{{ s.capacity }}
+                        </span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted p-3 mb-0 small">No sessions scheduled for today.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">Sessions Currently at Capacity</h6>
+                <a href="{{ url_for('alerts.list_alerts') }}" class="small text-decoration-none">View Alerts</a>
+            </div>
+            <div class="card-body p-0">
+                {% if data.sessions_at_capacity %}
+                <ul class="list-group list-group-flush">
+                    {% for item in data.sessions_at_capacity %}
+                    {% set s = item.session %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}" class="fw-medium text-decoration-none">{{ s.title }}</a>
+                            <div class="small text-muted">{{ s.event.title }}</div>
+                        </div>
+                        <span class="badge bg-danger">{{ item.occupied }}/{{ s.capacity }} Full</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted p-3 mb-0 small">No sessions are currently at full capacity.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+const chartData = {{ data.charts | tojson }};
+
+const statusCanvas = document.getElementById("statusChart");
+if (statusCanvas) {
+    new Chart(statusCanvas, {
+        type: "doughnut",
+        data: {
+            labels: chartData.status.labels,
+            datasets: [{
+                data: chartData.status.values,
+                backgroundColor: ["#ffc107", "#0dcaf0", "#198754", "#6c757d", "#dc3545"]
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+    });
+}
+
+const checkinsCanvas = document.getElementById("checkins14dChart");
+if (checkinsCanvas) {
+    new Chart(checkinsCanvas, {
+        type: "line",
+        data: {
+            labels: chartData.checkins_14d.labels,
+            datasets: [{
+                label: "Check-ins",
+                data: chartData.checkins_14d.values,
+                borderColor: "#198754",
+                backgroundColor: "rgba(25, 135, 84, 0.15)",
+                fill: true,
+                tension: 0.25
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+}
+
+const sessionCanvas = document.getElementById("sessionChart");
+if (sessionCanvas) {
+    new Chart(sessionCanvas, {
+        type: "bar",
+        data: {
+            labels: chartData.sessions.labels,
+            datasets: [
+                {
+                    label: "Occupied Seats",
+                    data: chartData.sessions.occupied,
+                    backgroundColor: "#0d6efd"
+                },
+                {
+                    label: "Checked In",
+                    data: chartData.sessions.checked_in,
+                    backgroundColor: "#198754"
+                },
+                {
+                    label: "Capacity",
+                    data: chartData.sessions.capacity,
+                    backgroundColor: "#dee2e6"
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+}
+</script>
+{% endblock %}
