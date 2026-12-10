@@ -35,7 +35,7 @@ def create_app(test_config=None):
 
     # Register database models
     from app import models  # noqa: F401
-    from app.models import CapacityAlert, User
+    from app.models import CapacityAlert, Event, Session, User
 
     # Configure Flask-Login
     @login_manager.user_loader
@@ -59,10 +59,16 @@ def create_app(test_config=None):
         active_alert_count = 0
         if current_user.is_authenticated and getattr(current_user, "role", None) == "organizer":
             try:
-                active_alert_count = CapacityAlert.query.filter(
-                    CapacityAlert.resolved_at.is_(None),
-                    CapacityAlert.dismissed_at.is_(None),
-                ).count()
+                active_alert_count = (
+                    CapacityAlert.query.join(Session, CapacityAlert.session_id == Session.id)
+                    .join(Event, Session.event_id == Event.id)
+                    .filter(
+                        CapacityAlert.resolved_at.is_(None),
+                        CapacityAlert.dismissed_at.is_(None),
+                        Event.is_archived.is_(False),
+                    )
+                    .count()
+                )
             except Exception:
                 app.logger.exception("Failed to query active capacity alert count.")
                 active_alert_count = 0
@@ -80,6 +86,9 @@ def create_app(test_config=None):
 
     from app.routes.events import events
     app.register_blueprint(events)
+
+    from app.routes.sessions import sessions_bp
+    app.register_blueprint(sessions_bp)
 
     # Root route
     @app.get("/")

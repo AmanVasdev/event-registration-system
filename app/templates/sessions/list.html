@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ "Sessions" if current_user.role == "organizer" else "My Assigned Sessions" }} | Event Registration System{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="mb-0">{{ "All Sessions" if current_user.role == "organizer" else "My Assigned Sessions" }}</h2>
+        <p class="text-muted small mb-0">
+            {% if current_user.role == "organizer" %}
+                Sessions across active events, capacity status, and staff coverage.
+            {% else %}
+                Sessions assigned to you for check-in and registration management.
+            {% endif %}
+        </p>
+    </div>
+
+    {% if current_user.role == "organizer" and events %}
+    <form method="GET" class="d-flex gap-2 align-items-center">
+        <select name="event_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Active Events</option>
+            {% for ev in events %}
+            <option value="{{ ev.id }}" {{ "selected" if selected_event_id == ev.id else "" }}>{{ ev.title }}</option>
+            {% endfor %}
+        </select>
+    </form>
+    {% endif %}
+</div>
+
+{% if session_stats %}
+<div class="row g-3">
+    {% for item in session_stats %}
+    {% set s = item.session %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                    <span class="badge bg-light text-dark border">{{ s.event.title }}</span>
+                    {% if item.is_full %}
+                    <span class="badge bg-danger">Full</span>
+                    {% else %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">{{ item.remaining }} open</span>
+                    {% endif %}
+                </div>
+
+                <h5 class="card-title mt-2 mb-1">{{ s.title }}</h5>
+                <p class="text-muted small mb-2">{{ s.location }} &middot; {{ item.duration_minutes }} min</p>
+                <p class="small mb-3">
+                    <strong>Starts:</strong> {{ s.start_time | format_dt }}<br>
+                    <strong>Ends:</strong> {{ s.end_time | format_dt }}
+                </p>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span>Seats occupied</span>
+                        <strong>{{ item.occupied }} / {{ s.capacity }}</strong>
+                    </div>
+                    {% set pct = ((item.occupied / s.capacity) * 100) | round | int if s.capacity else 0 %}
+                    <div class="progress" style="height: 6px;">
+                        <div class="progress-bar {{ 'bg-danger' if item.is_full else 'bg-primary' }}"
+                            style="width: {{ [pct, 100] | min }}%"></div>
+                    </div>
+                </div>
+
+                <div class="mt-auto d-grid gap-2">
+                    <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}" class="btn btn-primary btn-sm">
+                        Open Session
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card border-0 shadow-sm p-4 text-center">
+    <p class="text-muted mb-0">
+        {% if current_user.role == "organizer" %}
+            No sessions found. Open an active event to create a session.
+        {% else %}
+            You have not been assigned to any sessions yet. Contact an organizer for session assignments.
+        {% endif %}
+    </p>
+</div>
+{% endif %}
+{% endblock %}

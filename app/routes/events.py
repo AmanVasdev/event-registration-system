@@ -1,12 +1,11 @@
-
-from flask import Blueprint, current_app, render_template, redirect, url_for, flash, request
-from flask_login import login_required, current_user
+from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
 
 from app.extensions import db
 from app.models import Event
 from app.routes.decorators import role_required
+from app.services.session_service import get_sessions_with_stats
 from app.utils.datetime_utils import parse_form_datetime
-
 
 events = Blueprint("events", __name__)
 
@@ -17,14 +16,16 @@ events = Blueprint("events", __name__)
 def list_events():
     show_archived = request.args.get("archived") == "1"
 
-    event_list = Event.query.filter_by(
-        is_archived=show_archived
-    ).order_by(Event.start_date.asc()).all()
+    event_list = (
+        Event.query.filter_by(is_archived=show_archived)
+        .order_by(Event.start_date.asc())
+        .all()
+    )
 
     return render_template(
         "events/list.html",
         events=event_list,
-        show_archived=show_archived
+        show_archived=show_archived,
     )
 
 
@@ -60,21 +61,34 @@ def create_event():
             venue=venue,
             start_date=start_date,
             end_date=end_date,
-            created_by=current_user.id
+            created_by=current_user.id,
         )
 
         try:
             db.session.add(event)
             db.session.commit()
             flash("Event created successfully!", "success")
-            return redirect(url_for("events.list_events"))
-
+            return redirect(url_for("events.event_detail", event_id=event.id))
         except Exception:
             db.session.rollback()
             current_app.logger.exception("Failed to create event.")
             flash("Unable to create event. Please try again.", "danger")
 
     return render_template("events/create.html")
+
+
+@events.route("/events/<int:event_id>")
+@login_required
+@role_required("organizer")
+def event_detail(event_id):
+    event = db.get_or_404(Event, event_id)
+    session_stats = get_sessions_with_stats(event_id=event.id, include_archived=True)
+    return render_template(
+        "events/detail.html",
+        event=event,
+        session_stats=session_stats,
+    )
+
 
 @events.route("/events/<int:event_id>/edit", methods=["GET", "POST"])
 @login_required
@@ -117,14 +131,13 @@ def edit_event(event_id):
         try:
             db.session.commit()
             flash("Event updated successfully!", "success")
-            return redirect(url_for("events.list_events"))
+            return redirect(url_for("events.event_detail", event_id=event.id))
         except Exception:
             db.session.rollback()
             current_app.logger.exception("Failed to update event %s.", event_id)
             flash("Unable to update event. Please try again.", "danger")
 
     return render_template("events/edit.html", event=event)
-
 
 
 @events.route("/events/<int:event_id>/archive", methods=["POST"])

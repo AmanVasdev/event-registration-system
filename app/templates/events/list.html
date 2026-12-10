@@ -50,6 +50,9 @@
 
                 <div class="d-grid gap-2 mt-auto">
                     {% if show_archived %}
+                    <a href="{{ url_for('events.event_detail', event_id=event.id) }}" class="btn btn-outline-secondary w-100">
+                        View Details
+                    </a>
                     <form method="POST" action="{{ url_for('events.restore_event', event_id=event.id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-success w-100">
@@ -57,7 +60,10 @@
                         </button>
                     </form>
                     {% else %}
-                    <a href="{{ url_for('events.edit_event', event_id=event.id) }}" class="btn btn-primary w-100">
+                    <a href="{{ url_for('events.event_detail', event_id=event.id) }}" class="btn btn-primary w-100">
+                        View Sessions &amp; Details
+                    </a>
+                    <a href="{{ url_for('events.edit_event', event_id=event.id) }}" class="btn btn-outline-primary w-100">
                         Edit Event
                     </a>
                     <form method="POST" action="{{ url_for('events.archive_event', event_id=event.id) }}"

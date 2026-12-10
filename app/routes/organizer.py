@@ -46,7 +46,8 @@ def create_staff():
 
         if existing_user:
             flash("An account with this email already exists.", "danger")
-            return render_template("organizer/create_staff.html", form=form)
+            staff_members = User.query.filter_by(role="staff").order_by(User.created_at.desc()).all()
+            return render_template("organizer/create_staff.html", form=form, staff_members=staff_members)
 
         staff = User(
             name=form.name.data.strip(),
@@ -66,4 +67,5 @@ def create_staff():
             db.session.rollback()
             flash("Unable to create staff account. Please try again.", "danger")
 
-    return render_template("organizer/create_staff.html", form=form)
+    staff_members = User.query.filter_by(role="staff").order_by(User.created_at.desc()).all()
+    return render_template("organizer/create_staff.html", form=form, staff_members=staff_members)
