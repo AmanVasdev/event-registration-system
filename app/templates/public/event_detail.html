@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}{{ event.title }} | Gather{% endblock %}
+
+{% block content %}
+<section class="event-hero">
+    <div class="container">
+        <nav class="small text-muted mb-3" aria-label="Breadcrumb">
+            <a href="{{ url_for('public.public_events') }}">Events</a>
+            {{ icon("chevron-right", 12) }}
+            <span>{{ event.title }}</span>
+        </nav>
+
+        <div class="event-cover reveal">
+            <img src="{{ event_cover(event) }}" alt="{{ event.title }} cover" referrerpolicy="no-referrer"
+                 onerror="this.style.display='none'">
+            <div class="event-cover-overlay">
+                <div class="cat">{{ event.category }}</div>
+                <h1>{{ event.title }}</h1>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="container pb-4">
+    <div class="detail-grid">
+        <div class="reveal">
+            <div class="surface p-4 mb-4">
+                <h2 class="mb-3" style="font-size: 1.25rem;">About this event</h2>
+                <p style="color: var(--muted); white-space: pre-line;">
+                    {{ event.description or "The organizer has not added a description yet. Session details and times are listed below." }}
+                </p>
+            </div>
+
+            <div class="surface">
+                <div class="p-4 pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h2 class="mb-1" style="font-size: 1.25rem;">Sessions</h2>
+                        <p class="text-muted small mb-0">
+                            {{ totals.session_count }} session{{ "" if totals.session_count == 1 else "s" }} &middot;
+                            {{ totals.remaining }} of {{ totals.capacity }} seats open
+                        </p>
+                    </div>
+                    <a href="{{ url_for('public.event_calendar', event_id=event.id) }}" class="btn btn-outline-secondary btn-sm">
+                        {{ icon("download", 14) }} Add to calendar
+                    </a>
+                </div>
+
+                {% if session_stats %}
+                <div class="p-4 pt-1">
+                    {% for item in session_stats %}
+                    {% set s = item.session %}
+                    <div class="session-row">
+                        <div class="session-time">
+                            <div class="t">{{ s.start_time | format_time }}</div>
+                            <div class="d">{{ s.start_time | format_date_short }}</div>
+                        </div>
+                        <div class="session-info">
+                            <h4>{{ s.title }}</h4>
+                            <p>{{ s.location }} &middot; {{ item.duration_minutes }} min &middot; {{ item.remaining }} of {{ s.capacity }} open</p>
+                            {% if s.description %}
+                            <p class="mt-1" style="color: var(--muted);">{{ s.description }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="session-seats">
+                            {% if item.is_full %}
+                            <button class="btn btn-secondary btn-sm" disabled>Full</button>
+                            {% else %}
+                            <a class="btn btn-primary btn-sm" href="{{ url_for('public.public_register', session_id=s.id) }}">
+                                Reserve
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-muted">No sessions have been published yet.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <aside class="detail-sticky reveal">
+            <div class="surface p-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="badge bg-light">{{ event.category }}</span>
+                    {% if totals.is_full %}
+                    <span class="status-pill status-expired">At capacity</span>
+                    {% else %}
+                    <span class="status-pill status-checked_in">{{ totals.remaining }} seats open</span>
+                    {% endif %}
+                </div>
+
+                <div class="detail-meta mb-4">
+                    <div class="detail-meta-row">
+                        <span class="icon-wrap">{{ icon("calendar", 17) }}</span>
+                        <div>
+                            <div class="label">Dates</div>
+                            <div class="value">{{ event.start_date | format_date }} &mdash; {{ event.end_date | format_date }}</div>
+                        </div>
+                    </div>
+                    <div class="detail-meta-row">
+                        <span class="icon-wrap">{{ icon("pin", 17) }}</span>
+                        <div>
+                            <div class="label">Venue</div>
+                            <div class="value">{{ event.venue }}</div>
+                        </div>
+                    </div>
+                    <div class="detail-meta-row">
+                        <span class="icon-wrap">{{ icon("clock", 17) }}</span>
+                        <div>
+                            <div class="label">Reservation hold</div>
+                            <div class="value">{{ hold_minutes }} minutes to confirm</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="summary-tile mb-3">
+                    <div class="label">Seats</div>
+                    <div class="value">{{ totals.occupied }} / {{ totals.capacity }}</div>
+                    <div class="text-muted small">currently reserved or checked in</div>
+                </div>
+
+                <a href="{{ url_for('public.public_events') }}" class="btn btn-outline-secondary w-100">
+                    Back to all events
+                </a>
+            </div>
+        </aside>
+    </div>
+</section>
+{% endblock %}

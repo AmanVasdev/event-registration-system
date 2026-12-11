@@ -1,118 +1,243 @@
+{% from "_macros.html" import icon, flash_messages %}
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Event Registration System{% endblock %}</title>
+    <meta name="theme-color" content="#f7f5ef">
+    <title>{% block title %}Gather — Event Registration{% endblock %}</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='%23191917'/><text x='32' y='44' font-family='Georgia,serif' font-size='36' fill='%23f7f5ef' text-anchor='middle'>g</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
     {% block head_extra %}{% endblock %}
 </head>
 
-<body class="bg-light d-flex flex-column min-vh-100">
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
-        <div class="container">
-            <a class="navbar-brand fw-semibold" href="{{ url_for('home') }}">
-                EventReg
+<body class="{% block body_class %}{% endblock %}">
+{% set ep = request.endpoint or "" %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+
+{% if current_user.is_authenticated %}
+{# ---------------------------------------------------------------- portal shell #}
+<div class="app-shell">
+    <aside class="sidebar" id="appSidebar" aria-label="Portal navigation">
+        <div class="sidebar-head">
+            <a class="brand" href="{{ url_for('dashboard.index') }}">
+                <span class="brand-mark">g</span>
+                <span>
+                    Gather
+                    <span class="brand-sub">Event registration</span>
+                </span>
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
-                aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
+        </div>
+
+        <nav class="sidebar-nav">
+            <a class="sidebar-link {{ 'active' if ep in ('dashboard.index', 'dashboard.organizer_dashboard', 'dashboard.staff_dashboard') else '' }}"
+               href="{{ url_for('dashboard.index') }}">
+                {{ icon("grid") }} Dashboard
+            </a>
+
+            {% if current_user.role == 'organizer' %}
+            <span class="sidebar-label">Organize</span>
+            <a class="sidebar-link {{ 'active' if ep.startswith('events.') else '' }}" href="{{ url_for('events.list_events') }}">
+                {{ icon("calendar") }} Events
+            </a>
+            <a class="sidebar-link {{ 'active' if ep.startswith('sessions.') else '' }}" href="{{ url_for('sessions.list_sessions') }}">
+                {{ icon("clock") }} Sessions
+            </a>
+            <a class="sidebar-link {{ 'active' if ep.startswith('registrations.') else '' }}" href="{{ url_for('registrations.list_registrations') }}">
+                {{ icon("ticket") }} Registrations
+            </a>
+            <a class="sidebar-link {{ 'active' if ep.startswith('organizer.') else '' }}" href="{{ url_for('organizer.create_staff') }}">
+                {{ icon("users") }} Staff
+            </a>
+            <a class="sidebar-link {{ 'active' if ep.startswith('alerts.') else '' }}" href="{{ url_for('alerts.list_alerts') }}">
+                {{ icon("bell") }} Alerts
+                {% if active_alert_count > 0 %}<span class="nav-badge">{{ active_alert_count }}</span>{% endif %}
+            </a>
+            {% elif current_user.role == 'staff' %}
+            <span class="sidebar-label">Check-in</span>
+            <a class="sidebar-link {{ 'active' if ep.startswith('sessions.') else '' }}" href="{{ url_for('sessions.list_sessions') }}">
+                {{ icon("clock") }} My sessions
+            </a>
+            <a class="sidebar-link {{ 'active' if ep.startswith('registrations.') else '' }}" href="{{ url_for('registrations.list_registrations') }}">
+                {{ icon("ticket") }} Registrations
+            </a>
+            {% endif %}
+
+            <span class="sidebar-label">Public site</span>
+            <a class="sidebar-link" href="{{ url_for('public.public_events') }}">
+                {{ icon("external") }} Browse events
+            </a>
+        </nav>
+
+        <div class="sidebar-foot">
+            <div class="sidebar-user">
+                <span class="avatar">{{ (current_user.name or "?")[0] | upper }}</span>
+                <div>
+                    <div class="name">{{ current_user.name }}</div>
+                    <div class="role">{{ current_user.role }}</div>
+                </div>
+                <form method="POST" action="{{ url_for('auth.logout') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="logout" aria-label="Sign out" title="Sign out">
+                        {{ icon("logout", 16) }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <div class="app-main">
+        <header class="app-topbar">
+            <button class="topbar-toggle" id="topbarToggle" type="button"
+                    aria-controls="appSidebar" aria-expanded="false" aria-label="Toggle navigation">
+                {{ icon("menu", 18) }}
             </button>
+            <div class="topbar-breadcrumb">
+                <a href="{{ url_for('dashboard.index') }}">Gather</a>
+                {{ icon("chevron-right", 13) }}
+                <strong>{% block page_name %}Dashboard{% endblock %}</strong>
+            </div>
+            <div class="topbar-actions">
+                <a class="btn btn-ghost btn-sm d-none d-sm-inline-flex" href="{{ url_for('public.public_events') }}">
+                    {{ icon("external", 15) }} Public site
+                </a>
+                {% if current_user.role == 'organizer' %}
+                <a class="btn btn-ghost btn-icon" href="{{ url_for('alerts.list_alerts') }}" aria-label="Capacity alerts">
+                    {{ icon("bell", 17) }}
+                    {% if active_alert_count > 0 %}<span class="visually-hidden">{{ active_alert_count }} active alerts</span>{% endif %}
+                </a>
+                {% endif %}
+                <a class="btn btn-primary btn-sm" href="{% if current_user.role == 'organizer' %}{{ url_for('events.create_event') }}{% else %}{{ url_for('registrations.create_registration_route') }}{% endif %}">
+                    {{ icon("plus", 15) }}
+                    {% if current_user.role == 'organizer' %}New event{% else %}New registration{% endif %}
+                </a>
+            </div>
+        </header>
 
-            <div class="collapse navbar-collapse" id="mainNavbar">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                    {% if current_user.is_authenticated %}
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('dashboard.index') }}">Dashboard</a>
-                        </li>
-                        {% if current_user.role == 'organizer' %}
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('events.list_events') }}">Events</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('sessions.list_sessions') }}">Sessions</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('registrations.list_registrations') }}">Registrations</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('organizer.create_staff') }}">Staff</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link d-flex align-items-center gap-1" href="{{ url_for('alerts.list_alerts') }}">
-                                Alerts
-                                {% if active_alert_count > 0 %}
-                                <span class="badge rounded-pill bg-danger">{{ active_alert_count }}</span>
-                                {% endif %}
-                            </a>
-                        </li>
-                        {% elif current_user.role == 'staff' %}
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('sessions.list_sessions') }}">My Sessions</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('registrations.list_registrations') }}">Registrations</a>
-                        </li>
-                        {% endif %}
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('public.public_events') }}">Public Page</a>
-                        </li>
-                        {% block nav_links %}{% endblock %}
-                    {% else %}
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('public.public_events') }}">Upcoming Events</a>
-                        </li>
-                    {% endif %}
-                </ul>
+        <main class="app-content">
+            <div class="app-content-inner">
+                {{ flash_messages(messages) }}
 
-                <ul class="navbar-nav ms-auto align-items-lg-center gap-2">
-                    {% if current_user.is_authenticated %}
-                        <li class="nav-item">
-                            <span class="navbar-text text-light small me-2">
-                                {{ current_user.name }}
-                                <span class="badge bg-secondary text-uppercase ms-1">{{ current_user.role }}</span>
-                            </span>
-                        </li>
-                        <li class="nav-item">
-                            <form method="POST" action="{{ url_for('auth.logout') }}" class="d-inline">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
-                            </form>
-                        </li>
-                    {% else %}
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('auth.login') }}">Staff / Organizer Login</a>
-                        </li>
-                    {% endif %}
-                </ul>
+{% else %}
+{# ---------------------------------------------------------------- public shell #}
+<header class="site-header" id="siteHeader">
+    <div class="container">
+        <div class="site-header-inner">
+            <a class="brand" href="{{ url_for('home') }}">
+                <span class="brand-mark">g</span>
+                <span>
+                    Gather
+                    <span class="brand-sub">Event registration</span>
+                </span>
+            </a>
+
+            <nav class="site-nav" aria-label="Main navigation">
+                <a class="{{ 'active' if ep == 'home' else '' }}" href="{{ url_for('home') }}">Home</a>
+                <a class="{{ 'active' if ep == 'public.public_events' else '' }}" href="{{ url_for('public.public_events') }}">Events</a>
+                <a href="{{ url_for('home') }}#how-it-works">How it works</a>
+                <a class="{{ 'active' if ep == 'auth.login' else '' }}" href="{{ url_for('auth.login') }}">For organizers</a>
+            </nav>
+
+            <div class="site-actions">
+                <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('auth.login') }}">Staff sign in</a>
+                <a class="btn btn-primary btn-sm" href="{{ url_for('public.public_events') }}">
+                    Browse events {{ icon("arrow-right", 15) }}
+                </a>
+                <button class="nav-toggle" id="navToggle" type="button"
+                        aria-controls="mobileNav" aria-expanded="false" aria-label="Open menu">
+                    {{ icon("menu", 18) }}
+                </button>
             </div>
         </div>
-    </nav>
 
-    <main class="container my-4 flex-grow-1">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            {% for category, message in messages %}
-            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-            {% endfor %}
-        {% endif %}
-        {% endwith %}
-
-        {% block content %}{% endblock %}
-    </main>
-
-    <footer class="bg-white border-top py-3 mt-auto">
-        <div class="container text-center text-muted small">
-            Event Registration &amp; Management System
+        <div class="site-mobile" id="mobileNav">
+            <a href="{{ url_for('home') }}">Home {{ icon("chevron-right", 15) }}</a>
+            <a href="{{ url_for('public.public_events') }}">Browse events {{ icon("chevron-right", 15) }}</a>
+            <a href="{{ url_for('home') }}#how-it-works">How it works {{ icon("chevron-right", 15) }}</a>
+            <a href="{{ url_for('auth.login') }}">Staff &amp; organizer sign in {{ icon("chevron-right", 15) }}</a>
         </div>
-    </footer>
+    </div>
+</header>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    {% block scripts %}{% endblock %}
+<main class="public-main">
+    <div class="container flash-container">
+        {{ flash_messages(messages) }}
+    </div>
+
+{% endif %}
+
+{% block content %}{% endblock %}
+
+{% if current_user.is_authenticated %}
+            </div>
+        </main>
+
+        <footer class="app-footer">
+            <span>Gather — Event Registration System</span>
+            <span>&copy; {{ current_year }} &middot; Built for Busy Infotech</span>
+        </footer>
+    </div>
+</div>
+
+{% else %}
+</main>
+
+<footer class="site-footer">
+    <div class="container">
+        <div class="footer-grid">
+            <div>
+                <a class="brand" href="{{ url_for('home') }}">
+                    <span class="brand-mark">g</span>
+                    <span>Gather</span>
+                </a>
+                <p class="mt-3 mb-0" style="max-width: 300px; color: var(--muted); font-size: 0.9rem;">
+                    A calm, reliable place to publish events, manage sessions and
+                    welcome people at the door.
+                </p>
+            </div>
+            <div>
+                <div class="footer-title">Discover</div>
+                <div class="footer-links">
+                    <a href="{{ url_for('home') }}">Home</a>
+                    <a href="{{ url_for('public.public_events') }}">Upcoming events</a>
+                    <a href="{{ url_for('home') }}#how-it-works">How it works</a>
+                </div>
+            </div>
+            <div>
+                <div class="footer-title">Organizers</div>
+                <div class="footer-links">
+                    <a href="{{ url_for('auth.login') }}">Sign in</a>
+                    <a href="{{ url_for('auth.login') }}">Staff portal</a>
+                </div>
+            </div>
+            <div>
+                <div class="footer-title">Built with</div>
+                <div class="footer-links">
+                    <span style="color: var(--muted); font-size: 0.9rem;">Flask &middot; PostgreSQL</span>
+                    <span style="color: var(--muted); font-size: 0.9rem;">Server-side rendering</span>
+                </div>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <span>&copy; {{ current_year }} Gather. All rights reserved.</span>
+            <span>Event Registration &amp; Management System</span>
+        </div>
+    </div>
+</footer>
+{% endif %}
+
+{% endwith %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
 </body>
 
 </html>

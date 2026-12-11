@@ -2,6 +2,7 @@ from datetime import datetime
 
 from sqlalchemy import func
 
+from app.constants import MAX_SESSION_CAPACITY
 from app.extensions import db
 from app.models import CapacityAlert, Event, Registration, Session, StaffAssignment
 from app.services.capacity_alert_service import (
@@ -37,6 +38,10 @@ def _validate_session_fields(
         raise ValidationError("Session location must be 255 characters or fewer.")
     if capacity is None or capacity <= 0:
         raise ValidationError("Session capacity must be a positive whole number.")
+    if capacity > MAX_SESSION_CAPACITY:
+        raise ValidationError(
+            f"Session capacity must be {MAX_SESSION_CAPACITY:,} or fewer."
+        )
     if capacity < occupied_count:
         raise ConflictError(
             f"Capacity cannot be less than currently occupied seats ({occupied_count})."
@@ -115,7 +120,7 @@ def update_session(
     if getattr(actor, "role", None) != "organizer":
         raise PermissionDeniedError("Only organizers can edit sessions.")
 
-    session_obj = db.session.get(Session, session_id)
+    session_obj = db.session.get(Session, session_id, with_for_update=True)
     if session_obj is None:
         raise NotFoundError("Session not found.")
     if session_obj.event.is_archived:

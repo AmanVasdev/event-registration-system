@@ -1,106 +1,156 @@
 {% extends "base.html" %}
-{% block title %}{{ event.title }} | Event Registration System{% endblock %}
+{% from "_macros.html" import icon %}
+{% block title %}{{ event.title }} | Gather{% endblock %}
+{% block page_name %}Event{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+<div class="page-head">
     <div>
-        <div class="d-flex align-items-center gap-2 mb-1">
-            <h2 class="mb-0">{{ event.title }}</h2>
-            {% if event.is_archived %}
-            <span class="badge bg-secondary">Archived</span>
-            {% else %}
-            <span class="badge bg-success">Active</span>
-            {% endif %}
+        <div class="eyebrow">
+            <a href="{{ url_for('events.list_events') }}">Events</a> &middot; {{ event.category }}
         </div>
-        <p class="text-muted mb-1"><strong>Venue:</strong> {{ event.venue }}</p>
-        <p class="text-muted small mb-0">
-            {{ event.start_date | format_dt }} &mdash; {{ event.end_date | format_dt }}
+        <h1 class="page-title">{{ event.title }}</h1>
+        <p class="page-sub">
+            {{ icon("pin", 14) }} {{ event.venue }} &nbsp;&middot;&nbsp;
+            {{ icon("calendar", 14) }} {{ event.start_date | format_dt }} &mdash; {{ event.end_date | format_dt }}
+            {% if event.is_archived %}&nbsp;&middot;&nbsp;<span class="badge bg-secondary">Archived</span>{% endif %}
         </p>
     </div>
-
-    <div class="d-flex flex-wrap gap-2">
-        <a href="{{ url_for('events.list_events', archived=1 if event.is_archived else None) }}"
-            class="btn btn-outline-secondary">Back to Events</a>
-        {% if not event.is_archived %}
-        <a href="{{ url_for('events.edit_event', event_id=event.id) }}" class="btn btn-outline-primary">Edit Event</a>
-        <a href="{{ url_for('sessions.create_session_route', event_id=event.id) }}" class="btn btn-success">
-            + Add Session
+    <div class="page-actions">
+        <a href="{{ url_for('events.list_events', archived=1) if event.is_archived else url_for('events.list_events') }}" class="btn btn-outline-secondary">
+            Back to events
         </a>
+        {% if not event.is_archived %}
+        <a href="{{ url_for('events.edit_event', event_id=event.id) }}" class="btn btn-outline-secondary">{{ icon("edit", 14) }} Edit event</a>
+        <a href="{{ url_for('sessions.create_session_route', event_id=event.id) }}" class="btn btn-primary">{{ icon("plus", 15) }} Add session</a>
         {% endif %}
     </div>
 </div>
 
-{% if event.description %}
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-body">
-        <p class="mb-0">{{ event.description }}</p>
-    </div>
-</div>
-{% endif %}
-
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-        <h5 class="mb-0">Sessions ({{ session_stats | length }})</h5>
-    </div>
-    <div class="card-body p-0">
-        {% if session_stats %}
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Session</th>
-                        <th>Location</th>
-                        <th>Schedule</th>
-                        <th>Capacity</th>
-                        <th>Assigned Staff</th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in session_stats %}
-                    {% set s = item.session %}
-                    <tr>
-                        <td>
-                            <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}" class="fw-semibold text-decoration-none">
-                                {{ s.title }}
-                            </a>
-                            <div class="small text-muted">{{ item.duration_minutes }} min</div>
-                        </td>
-                        <td>{{ s.location }}</td>
-                        <td class="small">
-                            <div>{{ s.start_time | format_dt }}</div>
-                            <div class="text-muted">to {{ s.end_time | format_dt }}</div>
-                        </td>
-                        <td>
-                            <span class="badge {{ 'bg-danger' if item.is_full else 'bg-primary' }}">
-                                {{ item.occupied }} / {{ s.capacity }}
-                            </span>
-                            <div class="small text-muted">{{ item.remaining }} left</div>
-                        </td>
-                        <td>{{ item.staff_count }}</td>
-                        <td class="text-end">
-                            <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}"
-                                class="btn btn-sm btn-outline-primary">Manage</a>
-                            {% if not event.is_archived %}
-                            <a href="{{ url_for('sessions.edit_session_route', session_id=s.id) }}"
-                                class="btn btn-sm btn-outline-secondary">Edit</a>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="surface p-0 overflow-hidden mb-4">
+            <div class="event-media" style="aspect-ratio: 16/9;">
+                <img src="{{ event_cover(event) }}" alt="" referrerpolicy="no-referrer"
+                     onload="this.classList.add('is-loaded')" onerror="this.style.display='none'">
+            </div>
         </div>
-        {% else %}
-        <div class="p-4 text-center">
-            <p class="text-muted mb-2">No sessions have been scheduled for this event yet.</p>
+
+        <div class="surface p-4">
+            <h2 class="mb-3" style="font-size: 1.05rem;">Event details</h2>
+            <div class="detail-meta">
+                <div class="detail-meta-row">
+                    <span class="icon-wrap">{{ icon("calendar", 16) }}</span>
+                    <div>
+                        <div class="label">Dates</div>
+                        <div class="value">{{ event.start_date | format_date }} &mdash; {{ event.end_date | format_date }}</div>
+                    </div>
+                </div>
+                <div class="detail-meta-row">
+                    <span class="icon-wrap">{{ icon("pin", 16) }}</span>
+                    <div>
+                        <div class="label">Venue</div>
+                        <div class="value">{{ event.venue }}</div>
+                    </div>
+                </div>
+                <div class="detail-meta-row">
+                    <span class="icon-wrap">{{ icon("clock", 16) }}</span>
+                    <div>
+                        <div class="label">Sessions</div>
+                        <div class="value">{{ session_stats | length }}</div>
+                    </div>
+                </div>
+            </div>
+
+            {% if event.description %}
+            <hr class="my-4">
+            <p class="mb-0" style="color: var(--muted); white-space: pre-line;">{{ event.description }}</p>
+            {% endif %}
+
             {% if not event.is_archived %}
-            <a href="{{ url_for('sessions.create_session_route', event_id=event.id) }}" class="btn btn-success btn-sm">
-                + Create First Session
-            </a>
+            <hr class="my-4">
+            <form method="POST" action="{{ url_for('events.archive_event', event_id=event.id) }}"
+                  data-confirm="Archive this event? Its sessions and registrations are kept.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm w-100">{{ icon("archive", 14) }} Archive event</button>
+            </form>
             {% endif %}
         </div>
-        {% endif %}
+    </div>
+
+    <div class="col-lg-8">
+        <div class="surface">
+            <div class="p-4 pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h2 class="mb-1" style="font-size: 1.25rem;">Sessions</h2>
+                    <p class="text-muted small mb-0">{{ session_stats | length }} session{{ "" if session_stats | length == 1 else "s" }} inside this event.</p>
+                </div>
+                {% if not event.is_archived %}
+                <a href="{{ url_for('sessions.create_session_route', event_id=event.id) }}" class="btn btn-outline-secondary btn-sm">{{ icon("plus", 14) }} Add session</a>
+                {% endif %}
+            </div>
+
+            {% if session_stats %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Session</th>
+                            <th>Schedule</th>
+                            <th>Capacity</th>
+                            <th>Staff</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in session_stats %}
+                        {% set s = item.session %}
+                        {% set pct = ((item.occupied / s.capacity) * 100) | round | int if s.capacity else 0 %}
+                        <tr>
+                            <td>
+                                <a class="fw-semibold" href="{{ url_for('sessions.session_detail', session_id=s.id) }}">{{ s.title }}</a>
+                                <div class="small text-muted">{{ s.location }} &middot; {{ item.duration_minutes }} min</div>
+                            </td>
+                            <td class="small">
+                                <div>{{ s.start_time | format_dt }}</div>
+                                <div class="text-muted">to {{ s.end_time | format_dt }}</div>
+                            </td>
+                            <td style="min-width: 150px;">
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span>{{ item.occupied }} / {{ s.capacity }}</span>
+                                    <span class="{{ 'text-danger' if item.is_full else 'text-muted' }}">{{ item.remaining }} left</span>
+                                </div>
+                                <div class="progress">
+                                    <div class="progress-bar {{ 'bg-danger' if item.is_full else 'bg-primary' }}" style="width: {{ [pct, 100] | min }}%"></div>
+                                </div>
+                            </td>
+                            <td>{{ item.staff_count }}</td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}" class="btn btn-sm btn-outline-secondary">Manage</a>
+                                    {% if not event.is_archived %}
+                                    <a href="{{ url_for('sessions.edit_session_route', session_id=s.id) }}" class="btn btn-sm btn-ghost">Edit</a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-4 text-center">
+                <div class="empty-state" style="padding: 2.4rem 1rem;">
+                    <div class="icon">{{ icon("clock", 30) }}</div>
+                    <h3>No sessions yet</h3>
+                    <p>Add the first session with a room, a time and a real seat capacity.</p>
+                    {% if not event.is_archived %}
+                    <a class="btn btn-primary" href="{{ url_for('sessions.create_session_route', event_id=event.id) }}">{{ icon("plus", 15) }} Create first session</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
     </div>
 </div>
 {% endblock %}

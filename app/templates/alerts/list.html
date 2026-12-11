@@ -1,88 +1,111 @@
 {% extends "base.html" %}
-{% block title %}Capacity Alerts | Event Registration System{% endblock %}
+{% from "_macros.html" import icon %}
+{% block title %}Capacity alerts | Gather{% endblock %}
+{% block page_name %}Alerts{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="page-head">
     <div>
-        <h2 class="mb-0">Capacity Alerts</h2>
-        <p class="text-muted small mb-0">
-            Alerts appear when a session reaches 100% capacity, and reappear if seats reopen and fill back up.
+        <div class="eyebrow">Organize</div>
+        <h1 class="page-title">Capacity alerts</h1>
+        <p class="page-sub">
+            An alert appears when a session reaches 100% capacity. It resolves itself when
+            seats open up, and returns if the session fills again.
         </p>
     </div>
+    <div class="page-actions">
+        <a href="{{ url_for('sessions.list_sessions') }}" class="btn btn-outline-secondary">All sessions</a>
+    </div>
 </div>
 
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-        <h5 class="mb-0">Active Alerts ({{ active | length }})</h5>
+<div class="surface p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0" style="font-size: 1.2rem;">
+            {{ icon("bell", 18) }} Active alerts
+        </h2>
+        <span class="badge {{ 'bg-danger' if active else 'bg-light' }}">{{ active | length }}</span>
     </div>
-    <div class="card-body">
-        {% if active %}
-        <div class="list-group list-group-flush">
-            {% for alert in active %}
-            <div class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
-                <div>
-                    <div class="fw-semibold text-danger">
-                        {{ alert.session.title }} ({{ alert.session.event.title }})
-                    </div>
-                    <div class="small text-muted">
-                        Capacity: {{ alert.session.capacity }} seats &middot; Triggered at {{ alert.created_at | format_dt }}
-                    </div>
+
+    {% if active %}
+    <div class="d-grid gap-2">
+        {% for alert in active %}
+        <div class="alert-card">
+            <div>
+                <div class="fw-bold">
+                    {{ alert.session.title }}
+                    <span class="text-muted fw-normal">({{ alert.session.event.title }})</span>
                 </div>
-                <div class="d-flex gap-2">
-                    <a href="{{ url_for('sessions.session_detail', session_id=alert.session_id) }}"
-                        class="btn btn-sm btn-outline-primary">Open Session</a>
-                    <form method="POST" action="{{ url_for('alerts.dismiss_alert_route', alert_id=alert.id) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn btn-sm btn-outline-secondary">Dismiss</button>
-                    </form>
+                <div class="small text-muted">
+                    {{ alert.session.capacity }} seats &middot; triggered {{ alert.created_at | format_dt }}
                 </div>
             </div>
-            {% endfor %}
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('sessions.session_detail', session_id=alert.session_id) }}"
+                   class="btn btn-sm btn-outline-secondary">Open session</a>
+                <form method="POST" action="{{ url_for('alerts.dismiss_alert_route', alert_id=alert.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-ghost">Dismiss</button>
+                </form>
+            </div>
         </div>
-        {% else %}
-        <p class="text-muted mb-0">No active capacity alerts right now.</p>
-        {% endif %}
+        {% endfor %}
     </div>
+    {% else %}
+    <div class="empty-state" style="padding: 2.4rem 1rem;">
+        <div class="icon">{{ icon("check", 30) }}</div>
+        <h3>No active alerts</h3>
+        <p>Every session currently has seats available. Nice work.</p>
+    </div>
+    {% endif %}
 </div>
 
-{% if dismissed %}
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white py-3">
-        <h6 class="mb-0 text-muted">Dismissed (Still at Capacity)</h6>
-    </div>
-    <div class="card-body">
-        <ul class="list-group list-group-flush">
-            {% for alert in dismissed %}
-            <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
-                <div>
-                    <a href="{{ url_for('sessions.session_detail', session_id=alert.session_id) }}" class="text-decoration-none">
-                        {{ alert.session.title }}
-                    </a>
-                    <span class="small text-muted">({{ alert.session.event.title }})</span>
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="surface p-4 h-100">
+            <h2 class="mb-1" style="font-size: 1.1rem;">Dismissed, still full</h2>
+            <p class="text-muted small">You dismissed these, but the room is still at capacity.</p>
+            {% if dismissed %}
+            <div class="list-clean">
+                {% for alert in dismissed %}
+                <div class="list-row">
+                    <div class="grow">
+                        <a class="title" href="{{ url_for('sessions.session_detail', session_id=alert.session_id) }}">
+                            {{ alert.session.title }}
+                        </a>
+                        <p class="meta">{{ alert.session.event.title }}</p>
+                    </div>
+                    <div class="end small text-muted">Dismissed {{ alert.dismissed_at | format_date_short }}</div>
                 </div>
-                <span class="small text-muted">Dismissed {{ alert.dismissed_at | format_dt }}</span>
-            </li>
-            {% endfor %}
-        </ul>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">Nothing dismissed right now.</p>
+            {% endif %}
+        </div>
     </div>
-</div>
-{% endif %}
 
-{% if resolved %}
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3">
-        <h6 class="mb-0 text-muted">Recently Resolved Alerts</h6>
-    </div>
-    <div class="card-body">
-        <ul class="list-group list-group-flush">
-            {% for alert in resolved %}
-            <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
-                <span>{{ alert.session.title }} ({{ alert.session.event.title }})</span>
-                <span class="small text-muted">Resolved {{ alert.resolved_at | format_dt }}</span>
-            </li>
-            {% endfor %}
-        </ul>
+    <div class="col-lg-6">
+        <div class="surface p-4 h-100">
+            <h2 class="mb-1" style="font-size: 1.1rem;">Recently resolved</h2>
+            <p class="text-muted small">Seats opened up and the alert cleared itself.</p>
+            {% if resolved %}
+            <div class="list-clean">
+                {% for alert in resolved %}
+                <div class="list-row">
+                    <div class="grow">
+                        <a class="title" href="{{ url_for('sessions.session_detail', session_id=alert.session_id) }}">
+                            {{ alert.session.title }}
+                        </a>
+                        <p class="meta">{{ alert.session.event.title }}</p>
+                    </div>
+                    <div class="end small text-muted">{{ alert.resolved_at | format_date_short }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">No resolved alerts yet.</p>
+            {% endif %}
+        </div>
     </div>
 </div>
-{% endif %}
 {% endblock %}

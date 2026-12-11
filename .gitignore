@@ -16,3 +16,7 @@ __pycache__/
 .env
 .pytest_cache/
 .coverage
+instance/
+*.db
+*.sqlite3
+tmp_*.db

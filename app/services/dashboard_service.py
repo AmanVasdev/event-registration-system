@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func
 
 from app.extensions import db
-from app.models import Event, Registration, Session, StaffAssignment
+from app.models import Event, Registration, Session, StaffAssignment, User
 from app.services.capacity_alert_service import OCCUPYING_STATUSES
 from app.services.registration_service import VALID_STATUSES, expire_stale_reservations
 from app.services.session_service import get_sessions_with_stats
@@ -119,7 +119,7 @@ def get_dashboard_data(actor) -> dict:
     }
 
     session_chart = {
-        "labels": [item["session"].title for item in session_stats],
+        "labels": [item["session"].title[:28] for item in session_stats],
         "occupied": [item["occupied"] for item in session_stats],
         "capacity": [item["session"].capacity for item in session_stats],
         "checked_in": [session_status_map[item["session"].id]["checked_in"] for item in session_stats],
@@ -130,6 +130,26 @@ def get_dashboard_data(actor) -> dict:
         "values": [checkins_by_day.get(d, 0) for d in days],
     }
 
+    upcoming_sessions = [
+        item for item in session_stats
+        if ensure_utc(item["session"].start_time) >= now_local.astimezone(timezone.utc)
+    ][:5]
+
+    recent_query = (
+        Registration.query.join(Session, Registration.session_id == Session.id)
+        .join(Event, Session.event_id == Event.id)
+        .filter(Event.is_archived.is_(False))
+    )
+    if staff_user_id is not None:
+        recent_query = recent_query.join(
+            StaffAssignment, StaffAssignment.session_id == Session.id
+        ).filter(StaffAssignment.user_id == staff_user_id)
+    recent_registrations = (
+        recent_query.order_by(Registration.reserved_at.desc(), Registration.id.desc())
+        .limit(6)
+        .all()
+    )
+
     return {
         "kpis": {
             "sessions_today": len(sessions_today),
@@ -138,11 +158,21 @@ def get_dashboard_data(actor) -> dict:
             "sessions_at_capacity": len(sessions_at_capacity),
             "total_sessions": len(session_stats),
             "total_registrations": sum(status_counts.values()),
+            "total_events": (
+                Event.query.filter_by(is_archived=False).count()
+                if actor.role == "organizer" else None
+            ),
+            "total_staff": (
+                User.query.filter_by(role="staff", is_active=True).count()
+                if actor.role == "organizer" else None
+            ),
         },
         "sessions_today": sessions_today,
         "sessions_at_capacity": sessions_at_capacity,
         "session_stats": session_stats,
         "status_counts": status_counts,
+        "upcoming_sessions": upcoming_sessions,
+        "recent_registrations": recent_registrations,
         "charts": {
             "status": status_chart,
             "sessions": session_chart,

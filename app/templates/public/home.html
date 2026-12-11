@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, event_card %}
+{% block title %}Gather — Find your next event{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="container">
+        {% if q or selected_category %}
+        <div class="eyebrow">Search results</div>
+        {% else %}
+        <div class="eyebrow">Gather &middot; Events that matter</div>
+        {% endif %}
+
+        <h1 class="hero-title">Where good people<br><em>come together.</em></h1>
+        <p class="hero-sub">
+            Browse conferences, workshops and meetups, see exactly how many seats
+            are left, and reserve yours in a few quiet seconds.
+        </p>
+
+        <form class="search-panel" method="GET" action="{{ url_for('home') }}" role="search">
+            {{ icon("search", 18) }}
+            <input type="search" name="q" value="{{ q }}"
+                   placeholder="Search events, venues or topics"
+                   aria-label="Search events">
+            {% if selected_category %}
+            <input type="hidden" name="category" value="{{ selected_category }}">
+            {% endif %}
+            <button class="btn btn-primary" type="submit">Search</button>
+        </form>
+
+        <div class="chip-row" aria-label="Filter by category">
+            <a class="chip {{ 'active' if not selected_category else '' }}"
+               href="{{ url_for('home', q=q) if q else url_for('home') }}">
+                All events <span class="count">{{ events | length }}</span>
+            </a>
+            {% for c in categories %}
+            {% if c.count > 0 or selected_category == c.name %}
+            <a class="chip {{ 'active' if selected_category == c.name else '' }}"
+               href="{{ url_for('home', category=c.name, q=q) if q else url_for('home', category=c.name) }}">
+                {{ c.name }} <span class="count">{{ c.count }}</span>
+            </a>
+            {% endif %}
+            {% endfor %}
+        </div>
+
+        <div class="hero-rule">
+            <div class="hero-stat"><strong>{{ totals.events }}</strong><span>events</span></div>
+            <div class="hero-stat"><strong>{{ totals.sessions }}</strong><span>sessions</span></div>
+            <div class="hero-stat"><strong>{{ totals.remaining }}</strong><span>seats open</span></div>
+            <div class="hero-stat"><strong>{{ hold_minutes }}m</strong><span>reservation hold</span></div>
+        </div>
+    </div>
+</section>
+
+<section class="container pb-2">
+    <div class="section-head">
+        <div>
+            <h2>{% if q or selected_category %}Matching events{% else %}Upcoming events{% endif %}</h2>
+            <p>
+                {% if q or selected_category %}
+                {{ events | length }} event{{ "" if events | length == 1 else "s" }} found
+                {% if q %}for &ldquo;{{ q }}&rdquo;{% endif %}{% if selected_category %} in {{ selected_category }}{% endif %}.
+                {% else %}
+                Handpicked gatherings with live seat counts — nothing stale, nothing oversold.
+                {% endif %}
+            </p>
+        </div>
+        <a class="section-link" href="{{ url_for('public.public_events') }}">
+            Full calendar {{ icon("arrow-right", 14) }}
+        </a>
+    </div>
+
+    {% if events %}
+    <div class="event-grid reveal-stagger">
+        {% for event in events %}
+        {{ event_card(event, sessions_by_event.get(event.id, []), event.id in featured_ids) }}
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state reveal">
+        <div class="icon">{{ icon("calendar", 34) }}</div>
+        <h3>No events match that search</h3>
+        <p>Try a different keyword or clear the filters to see everything that is coming up.</p>
+        <a class="btn btn-outline-secondary" href="{{ url_for('home') }}">Clear filters</a>
+    </div>
+    {% endif %}
+</section>
+
+<section class="container" id="how-it-works">
+    <div class="section-head mt-5">
+        <div>
+            <h2>How Gather works</h2>
+            <p>Fewer spreadsheets, fewer awkward conversations at the door.</p>
+        </div>
+    </div>
+
+    <div class="feature-strip reveal-stagger">
+        <div class="feature-tile">
+            <div class="icon-wrap">{{ icon("zap", 20) }}</div>
+            <div>
+                <h3>Reserve in seconds</h3>
+                <p>Seat counts update the moment someone books, so a full session really is full.</p>
+            </div>
+        </div>
+        <div class="feature-tile">
+            <div class="icon-wrap">{{ icon("clock", 20) }}</div>
+            <div>
+                <h3>Holds that release themselves</h3>
+                <p>An unconfirmed reservation expires after {{ hold_minutes }} minutes and the seat goes back up for grabs.</p>
+            </div>
+        </div>
+        <div class="feature-tile">
+            <div class="icon-wrap">{{ icon("shield", 20) }}</div>
+            <div>
+                <h3>A door list that is always right</h3>
+                <p>Check-in staff see only the sessions they are assigned to, with a clear, live attendee list.</p>
+            </div>
+        </div>
+        <div class="feature-tile">
+            <div class="icon-wrap">{{ icon("bell", 20) }}</div>
+            <div>
+                <h3>Alerts before the room overflows</h3>
+                <p>Organizers are nudged the moment a session reaches capacity, and again if it fills back up.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="cta-band reveal">
+        <div>
+            <h2>Running the next one?</h2>
+            <p>Create the event, add sessions with real capacities, and let Gather handle the rest.</p>
+        </div>
+        <a class="btn btn-primary btn-lg" href="{{ url_for('auth.login') }}">
+            Organizer sign in {{ icon("arrow-right", 16) }}
+        </a>
+    </div>
+</section>
+{% endblock %}

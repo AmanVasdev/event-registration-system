@@ -1,59 +1,86 @@
 {% extends "base.html" %}
-{% block title %}New Registration | Event Registration System{% endblock %}
+{% from "_macros.html" import icon %}
+{% block title %}New registration | Gather{% endblock %}
+{% block page_name %}New registration{% endblock %}
 
 {% block content %}
+<div class="page-head">
+    <div>
+        <div class="eyebrow">Reserve a seat</div>
+        <h1 class="page-title">Create a registration</h1>
+        <p class="page-sub">
+            Reserve a seat on someone's behalf. The attendee starts as <strong>reserved</strong>
+            and can be confirmed or checked in from their timeline.
+        </p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('registrations.list_registrations') }}" class="btn btn-outline-secondary">Back to registrations</a>
+    </div>
+</div>
+
 <div class="row justify-content-center">
-    <div class="col-md-7">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <h2 class="mb-4">Create Registration</h2>
+    <div class="col-lg-7">
+        <div class="surface p-4">
+            {% if session_stats %}
+            <form method="POST" data-submit-once>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-                {% if session_stats %}
-                <form method="POST">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label for="session_id" class="form-label">Session *</label>
+                    <select id="session_id" name="session_id" class="form-select" required>
+                        <option value="">Select a session…</option>
+                        {% for item in session_stats %}
+                        {% set s = item.session %}
+                        <option value="{{ s.id }}" {{ "selected" if selected_session_id == s.id else "" }}
+                                {{ "disabled" if item.is_full else "" }}>
+                            {{ s.event.title }} — {{ s.title }} ({{ item.remaining }}/{{ s.capacity }} open)
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text">Only sessions with seats left can be selected.</div>
+                </div>
 
-                    <div class="mb-3">
-                        <label for="session_id" class="form-label">Session *</label>
-                        <select id="session_id" name="session_id" class="form-select" required>
-                            <option value="">Select a session...</option>
-                            {% for item in session_stats %}
-                            {% set s = item.session %}
-                            <option value="{{ s.id }}"
-                                {{ "selected" if selected_session_id == s.id else "" }}>
-                                {{ s.event.title }} &mdash; {{ s.title }} ({{ item.remaining }}/{{ s.capacity }} open)
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="attendee_name" class="form-label">Attendee Name *</label>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="attendee_name" class="form-label">Attendee name *</label>
                         <input type="text" id="attendee_name" name="attendee_name" class="form-control" maxlength="120"
-                            value="{{ request.form.get('attendee_name', '') }}" required>
+                               value="{{ request.form.get('attendee_name', '') }}" required>
                     </div>
-
-                    <div class="mb-3">
-                        <label for="attendee_email" class="form-label">Attendee Email *</label>
+                    <div class="col-md-6 mb-3">
+                        <label for="attendee_email" class="form-label">Attendee email *</label>
                         <input type="email" id="attendee_email" name="attendee_email" class="form-control" maxlength="255"
-                            value="{{ request.form.get('attendee_email', '') }}" required>
+                               value="{{ request.form.get('attendee_email', '') }}" required>
                     </div>
+                </div>
 
-                    <div class="mb-3">
-                        <label for="note" class="form-label">Initial Note (Optional)</label>
-                        <textarea id="note" name="note" class="form-control" rows="2"
-                            placeholder="Optional context for audit history">{{ request.form.get('note', '') }}</textarea>
-                    </div>
+                <div class="mb-3">
+                    <label for="note" class="form-label">Initial note (optional)</label>
+                    <textarea id="note" name="note" class="form-control" rows="2"
+                              placeholder="Optional context for the audit history">{{ request.form.get('note', '') }}</textarea>
+                </div>
 
-                    <button type="submit" class="btn btn-primary w-100">Reserve Seat</button>
-                </form>
-                {% else %}
-                <p class="text-muted mb-0">No accessible sessions are available to create registrations.</p>
+                <button type="submit" class="btn btn-primary w-100">Reserve seat</button>
+            </form>
+            {% else %}
+            <div class="empty-state" style="padding: 2.6rem 1rem;">
+                <div class="icon">{{ icon("ticket", 30) }}</div>
+                <h3>No accessible sessions</h3>
+                <p>
+                    {% if current_user.role == "staff" %}
+                    You are not assigned to a session yet. Ask an organizer to add you.
+                    {% else %}
+                    Create an event and add a session before taking registrations.
+                    {% endif %}
+                </p>
+                {% if current_user.role == "organizer" %}
+                <a class="btn btn-primary" href="{{ url_for('events.create_event') }}">Create an event</a>
                 {% endif %}
-
-                <a href="{{ url_for('registrations.list_registrations') }}" class="btn btn-outline-secondary w-100 mt-3">
-                    Back to Registrations
-                </a>
             </div>
+            {% endif %}
+
+            <a href="{{ url_for('registrations.list_registrations') }}" class="btn btn-ghost w-100 mt-3">
+                {{ icon("arrow-right", 14, "rotate-180") }} Back to registrations
+            </a>
         </div>
     </div>
 </div>

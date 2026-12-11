@@ -1,45 +1,64 @@
 {% extends "base.html" %}
-{% block title %}Login | Event Registration System{% endblock %}
+{% from "_macros.html" import icon %}
+{% block title %}Sign in | Gather{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center my-4">
-    <div class="col-md-6 col-lg-4">
-        <div class="card shadow-sm border-0 p-4">
-            <div class="text-center mb-4">
-                <h2 class="fw-bold">Welcome Back</h2>
-                <p class="text-muted mb-0">Event Registration System</p>
+<div class="container">
+    <div class="auth-shell reveal">
+        <div class="auth-visual">
+            <img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1200&q=80"
+                 alt="A conference audience" referrerpolicy="no-referrer" onerror="this.style.display='none'">
+            <div class="auth-quote">
+                <div class="quote-mark">&ldquo;</div>
+                <p>The best events feel effortless — for the people in the room and the people running it.</p>
+                <span>Gather &middot; Organizer &amp; staff portal</span>
             </div>
+        </div>
 
-            <form method="POST">
+        <div class="auth-form">
+            <div class="eyebrow">Welcome back</div>
+            <h1>Sign in</h1>
+            <p class="lead">Organizers and check-in staff use this portal to run events and welcome attendees.</p>
+
+            <form method="POST" novalidate>
                 {{ form.hidden_tag() }}
 
                 <div class="mb-3">
                     {{ form.email.label(class="form-label") }}
-                    {{ form.email(class="form-control", placeholder="Enter your email") }}
+                    {{ form.email(class="form-control", placeholder="you@example.com", autocomplete="email") }}
                     {% for error in form.email.errors %}
-                    <small class="text-danger">{{ error }}</small>
+                    <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
                 </div>
 
                 <div class="mb-3">
                     {{ form.password.label(class="form-label") }}
-                    {{ form.password(class="form-control", placeholder="Enter your password") }}
+                    <div class="password-wrap">
+                        {{ form.password(class="form-control", placeholder="Enter your password", autocomplete="current-password") }}
+                        <button type="button" class="password-toggle" data-password-toggle="{{ form.password.id }}"
+                                aria-label="Show password">
+                            {{ icon("eye", 17) }}
+                        </button>
+                    </div>
                     {% for error in form.password.errors %}
-                    <small class="text-danger">{{ error }}</small>
+                    <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
                 </div>
 
-                <div class="mb-3 form-check">
-                    {{ form.remember(class="form-check-input") }}
-                    {{ form.remember.label(class="form-check-label") }}
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="form-check">
+                        {{ form.remember(class="form-check-input") }}
+                        {{ form.remember.label(class="form-check-label") }}
+                    </div>
+                    <a href="{{ url_for('public.public_events') }}" class="small fw-bold">Browse events</a>
                 </div>
 
-                {{ form.submit(class="btn btn-primary w-100") }}
+                {{ form.submit(class="btn btn-primary btn-lg w-100") }}
             </form>
 
-            <p class="text-center text-muted small mt-4 mb-0">
-                Staff &amp; organizer portal. Attendees can browse
-                <a href="{{ url_for('public.public_events') }}">upcoming events</a>.
+            <p class="text-muted small mt-4 mb-0">
+                Attendees do not need an account — reserve a seat from the
+                <a href="{{ url_for('public.public_events') }}" class="fw-bold">public event pages</a>.
             </p>
         </div>
     </div>

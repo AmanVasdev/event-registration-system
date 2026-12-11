@@ -1,68 +1,100 @@
 {% extends "base.html" %}
-{% block title %}{{ "Edit Session" if session_obj else "Create Session" }} | Event Registration System{% endblock %}
+{% from "_macros.html" import icon %}
+{% block title %}{{ "Edit session" if session_obj else "Create session" }} | Gather{% endblock %}
+{% block page_name %}{{ "Edit session" if session_obj else "New session" }}{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <h2 class="mb-1">{{ "Edit Session" if session_obj else "Create Session" }}</h2>
-                <p class="text-muted small mb-4">
-                    Event: <strong>{{ event.title }}</strong>
-                    ({{ event.start_date | format_dt }} &mdash; {{ event.end_date | format_dt }})
-                </p>
+<div class="page-head">
+    <div>
+        <div class="eyebrow">Organize &middot; {{ event.title }}</div>
+        <h1 class="page-title">{{ "Edit session" if session_obj else "Create a session" }}</h1>
+        <p class="page-sub">
+            {{ event.start_date | format_dt }} &mdash; {{ event.end_date | format_dt }}
+        </p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('sessions.session_detail', session_id=session_obj.id) if session_obj else url_for('events.event_detail', event_id=event.id) }}" class="btn btn-outline-secondary">
+            Cancel
+        </a>
+    </div>
+</div>
 
-                <form method="POST">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<form method="POST" data-submit-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="surface p-4">
+                <div class="mb-3">
+                    <label for="title" class="form-label">Session title *</label>
+                    <input type="text" id="title" name="title" class="form-control" maxlength="200"
+                           value="{{ request.form.get('title', session_obj.title if session_obj else '') }}"
+                           placeholder="e.g. Opening keynote" required>
+                </div>
 
-                    <div class="mb-3">
-                        <label for="title" class="form-label">Session Title *</label>
-                        <input type="text" id="title" name="title" class="form-control" maxlength="200"
-                            value="{{ request.form.get('title', session_obj.title if session_obj else '') }}" required>
+                <div class="mb-3">
+                    <label for="description" class="form-label">Description</label>
+                    <textarea id="description" name="description" class="form-control" rows="3"
+                              placeholder="What will happen in this session?">{{ request.form.get('description', (session_obj.description or '') if session_obj else '') }}</textarea>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-8 mb-3">
+                        <label for="location" class="form-label">Location (room / hall) *</label>
+                        <input type="text" id="location" name="location" class="form-control" maxlength="255"
+                               value="{{ request.form.get('location', session_obj.location if session_obj else '') }}"
+                               placeholder="e.g. Main Hall" required>
                     </div>
-
-                    <div class="mb-3">
-                        <label for="description" class="form-label">Description</label>
-                        <textarea id="description" name="description" class="form-control" rows="3">{{ request.form.get('description', (session_obj.description or '') if session_obj else '') }}</textarea>
+                    <div class="col-md-4 mb-3">
+                        <label for="capacity" class="form-label">Seat capacity *</label>
+                        <input type="number" id="capacity" name="capacity" class="form-control" min="1" max="100000"
+                               value="{{ request.form.get('capacity', session_obj.capacity if session_obj else 30) }}" required>
                     </div>
+                </div>
 
-                    <div class="row">
-                        <div class="col-md-8 mb-3">
-                            <label for="location" class="form-label">Location (Room / Hall) *</label>
-                            <input type="text" id="location" name="location" class="form-control" maxlength="255"
-                                value="{{ request.form.get('location', session_obj.location if session_obj else '') }}" required>
-                        </div>
-                        <div class="col-md-4 mb-3">
-                            <label for="capacity" class="form-label">Seat Capacity *</label>
-                            <input type="number" id="capacity" name="capacity" class="form-control" min="1"
-                                value="{{ request.form.get('capacity', session_obj.capacity if session_obj else 30) }}" required>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="start_time" class="form-label">Starts *</label>
+                        <input type="datetime-local" id="start_time" name="start_time" class="form-control"
+                               value="{{ request.form.get('start_time', (session_obj.start_time | format_dt_input) if session_obj else '') }}" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="end_time" class="form-label">Ends *</label>
+                        <input type="datetime-local" id="end_time" name="end_time" class="form-control"
+                               value="{{ request.form.get('end_time', (session_obj.end_time | format_dt_input) if session_obj else '') }}" required>
+                    </div>
+                </div>
+                <div class="form-text mb-0">
+                    Sessions must start and end within the event dates, and capacity cannot drop below seats already taken.
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="surface p-4 mb-4">
+                <h2 class="mb-2" style="font-size: 1.05rem;">This event</h2>
+                <div class="detail-meta">
+                    <div class="detail-meta-row">
+                        <span class="icon-wrap">{{ icon("pin", 16) }}</span>
+                        <div>
+                            <div class="label">Venue</div>
+                            <div class="value">{{ event.venue }}</div>
                         </div>
                     </div>
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="start_time" class="form-label">Start Time *</label>
-                            <input type="datetime-local" id="start_time" name="start_time" class="form-control"
-                                value="{{ request.form.get('start_time', (session_obj.start_time | format_dt_input) if session_obj else '') }}" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="end_time" class="form-label">End Time *</label>
-                            <input type="datetime-local" id="end_time" name="end_time" class="form-control"
-                                value="{{ request.form.get('end_time', (session_obj.end_time | format_dt_input) if session_obj else '') }}" required>
+                    <div class="detail-meta-row">
+                        <span class="icon-wrap">{{ icon("calendar", 16) }}</span>
+                        <div>
+                            <div class="label">Dates</div>
+                            <div class="value">{{ event.start_date | format_date }} &mdash; {{ event.end_date | format_date }}</div>
                         </div>
                     </div>
-
-                    <button type="submit" class="btn btn-primary w-100">
-                        {{ "Save Session Changes" if session_obj else "Create Session" }}
-                    </button>
-                </form>
-
-                <a href="{{ url_for('sessions.session_detail', session_id=session_obj.id) if session_obj else url_for('events.event_detail', event_id=event.id) }}"
-                    class="btn btn-outline-secondary w-100 mt-3">
-                    Cancel
-                </a>
+                </div>
+            </div>
+            <div class="surface p-4">
+                <button type="submit" class="btn btn-primary w-100">
+                    {{ "Save session changes" if session_obj else "Create session" }}
+                </button>
             </div>
         </div>
     </div>
-</div>
+</form>
 {% endblock %}

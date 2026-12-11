@@ -21,6 +21,7 @@ from app.services.capacity_alert_service import (
 )
 from app.services.exceptions import (
     ConflictError,
+    DuplicateRegistrationError,
     NotFoundError,
     PermissionDeniedError,
     ValidationError,
@@ -82,6 +83,11 @@ def expire_stale_reservations(session_id: int | None = None, commit: bool = True
     )
     if session_id is not None:
         query = query.filter(Registration.session_id == session_id)
+    if not _is_sqlite():
+        # Two Gunicorn workers can sweep at the same time.  Skip a row that
+        # another transaction is already expiring instead of adding a second
+        # audit entry for the same reservation.
+        query = query.with_for_update(skip_locked=True)
 
     stale = query.all()
     if not stale:
@@ -150,7 +156,7 @@ def create_registration_in_tx(
         Registration.status.in_(OCCUPYING_STATUSES),
     ).first()
     if existing is not None:
-        raise ConflictError(
+        raise DuplicateRegistrationError(
             f"{clean_email} already has an active registration ({existing.status}) for this session."
         )
 
@@ -217,7 +223,7 @@ def create_registration(
             return reg
         except IntegrityError as exc:
             db.session.rollback()
-            raise ConflictError(
+            raise DuplicateRegistrationError(
                 "This email already has an active registration for this session."
             ) from exc
         except Exception:

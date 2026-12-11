@@ -1,5 +1,6 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from urllib.parse import urlsplit
 
 from app.models import Event, Session, StaffAssignment
 from app.services.exceptions import (
@@ -86,6 +87,7 @@ def list_registrations():
             "session_id": session_id,
             "status": status,
             "sort": sort,
+            "per_page": per_page,
         },
     )
 
@@ -192,8 +194,10 @@ def transition_registration_route(reg_id):
     except (ValidationError, ConflictError) as exc:
         flash(str(exc), "danger")
 
-    if next_url and next_url.startswith("/"):
-        return redirect(next_url)
+    if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+        parts = urlsplit(next_url)
+        if not parts.scheme and not parts.netloc:
+            return redirect(next_url)
     return redirect(url_for("registrations.registration_detail", reg_id=reg_id))
 
 

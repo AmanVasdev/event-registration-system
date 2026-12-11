@@ -1,10 +1,12 @@
 import csv
 import io
 
+from app.constants import CSV_FORMULA_PREFIXES, MAX_CSV_ROWS
 from app.extensions import db
 from app.models import Registration, Session
 from app.services.exceptions import (
     ConflictError,
+    DuplicateRegistrationError,
     NotFoundError,
     PermissionDeniedError,
     ValidationError,
@@ -16,7 +18,7 @@ from app.services.registration_service import (
 )
 from app.utils.datetime_utils import format_dt
 
-_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_FORMULA_PREFIXES = CSV_FORMULA_PREFIXES
 
 
 def _safe_csv_cell(value: str | None) -> str:
@@ -81,6 +83,19 @@ def import_registrations_csv(session_id: int, file_storage, actor) -> dict:
 
         counts["total"] += 1
 
+        if counts["total"] > MAX_CSV_ROWS:
+            counts["rejected"] += 1
+            rows_report.append(
+                {
+                    "row": row_num,
+                    "name": raw_name,
+                    "email": raw_email,
+                    "outcome": "rejected",
+                    "reason": f"Row limit of {MAX_CSV_ROWS} exceeded.",
+                }
+            )
+            continue
+
         if not raw_name:
             counts["rejected"] += 1
             rows_report.append(
@@ -127,30 +142,28 @@ def import_registrations_csv(session_id: int, file_storage, actor) -> dict:
                     "reason": "Reservation created.",
                 }
             )
+        except DuplicateRegistrationError as exc:
+            counts["duplicate"] += 1
+            rows_report.append(
+                {
+                    "row": row_num,
+                    "name": raw_name,
+                    "email": clean_email,
+                    "outcome": "duplicate",
+                    "reason": str(exc),
+                }
+            )
         except ConflictError as exc:
-            msg = str(exc)
-            if "already has an active registration" in msg:
-                counts["duplicate"] += 1
-                rows_report.append(
-                    {
-                        "row": row_num,
-                        "name": raw_name,
-                        "email": clean_email,
-                        "outcome": "duplicate",
-                        "reason": msg,
-                    }
-                )
-            else:
-                counts["rejected"] += 1
-                rows_report.append(
-                    {
-                        "row": row_num,
-                        "name": raw_name,
-                        "email": clean_email,
-                        "outcome": "rejected",
-                        "reason": msg,
-                    }
-                )
+            counts["rejected"] += 1
+            rows_report.append(
+                {
+                    "row": row_num,
+                    "name": raw_name,
+                    "email": clean_email,
+                    "outcome": "rejected",
+                    "reason": str(exc),
+                }
+            )
         except ValidationError as exc:
             counts["rejected"] += 1
             rows_report.append(

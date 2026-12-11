@@ -1,83 +1,132 @@
 {% extends "base.html" %}
-{% block title %}Staff Accounts | Event Registration System{% endblock %}
+{% from "_macros.html" import icon %}
+{% block title %}Staff accounts | Gather{% endblock %}
+{% block page_name %}Staff{% endblock %}
 
 {% block content %}
+<div class="page-head">
+    <div>
+        <div class="eyebrow">Organize</div>
+        <h1 class="page-title">Check-in staff</h1>
+        <p class="page-sub">
+            Create accounts for the people working the door, then assign them to sessions
+            from each session's page.
+        </p>
+    </div>
+</div>
+
 <div class="row g-4">
     <div class="col-lg-5">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <h3 class="mb-3">Create Staff Account</h3>
+        <div class="surface p-4">
+            <h2 class="mb-3" style="font-size: 1.2rem;">Create a staff account</h2>
 
-                <form method="POST">
-                    {{ form.hidden_tag() }}
+            <form method="POST" data-submit-once>
+                {{ form.hidden_tag() }}
 
-                    <div class="mb-3">
-                        {{ form.name.label(class="form-label") }}
-                        {{ form.name(class="form-control", placeholder="Enter staff name") }}
-                        {% for error in form.name.errors %}
-                        <div class="text-danger small mt-1">{{ error }}</div>
-                        {% endfor %}
+                <div class="mb-3">
+                    {{ form.name.label(class="form-label") }}
+                    {{ form.name(class="form-control", placeholder="Full name") }}
+                    {% for error in form.name.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    {{ form.email.label(class="form-label") }}
+                    {{ form.email(class="form-control", placeholder="staff@example.com", autocomplete="off") }}
+                    {% for error in form.email.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    {{ form.password.label(class="form-label") }}
+                    <div class="password-wrap">
+                        {{ form.password(class="form-control", placeholder="At least 12 characters", autocomplete="new-password") }}
+                        <button type="button" class="password-toggle" data-password-toggle="{{ form.password.id }}"
+                                aria-label="Show password">{{ icon("eye", 17) }}</button>
                     </div>
+                    {% for error in form.password.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
 
-                    <div class="mb-3">
-                        {{ form.email.label(class="form-label") }}
-                        {{ form.email(class="form-control", placeholder="Enter staff email") }}
-                        {% for error in form.email.errors %}
-                        <div class="text-danger small mt-1">{{ error }}</div>
-                        {% endfor %}
-                    </div>
+                <p class="form-text">
+                    Share the temporary password with the staff member directly. They can sign in
+                    from the normal login page.
+                </p>
 
-                    <div class="mb-3">
-                        {{ form.password.label(class="form-label") }}
-                        {{ form.password(class="form-control", placeholder="Minimum 12 characters") }}
-                        {% for error in form.password.errors %}
-                        <div class="text-danger small mt-1">{{ error }}</div>
-                        {% endfor %}
-                    </div>
-
-                    {{ form.submit(class="btn btn-primary w-100") }}
-                </form>
-            </div>
+                {{ form.submit(class="btn btn-primary w-100") }}
+            </form>
         </div>
     </div>
 
     <div class="col-lg-7">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <h3 class="mb-3">Existing Check-in Staff</h3>
-                {% if staff_members %}
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Name</th>
-                                <th>Email</th>
-                                <th>Status</th>
-                                <th>Created</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for staff in staff_members %}
-                            <tr>
-                                <td class="fw-medium">{{ staff.name }}</td>
-                                <td>{{ staff.email }}</td>
-                                <td>
-                                    {% if staff.is_active %}
-                                    <span class="badge bg-success">Active</span>
-                                    {% else %}
-                                    <span class="badge bg-secondary">Inactive</span>
-                                    {% endif %}
-                                </td>
-                                <td class="small text-muted">{{ staff.created_at | format_dt }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+        <div class="surface">
+            <div class="p-4 pb-2 d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="mb-1" style="font-size: 1.2rem;">Existing staff</h2>
+                    <p class="text-muted small mb-0">{{ staff_rows | length }} account{{ "" if staff_rows | length == 1 else "s" }}.</p>
                 </div>
-                {% else %}
-                <p class="text-muted mb-0">No check-in staff accounts have been created yet.</p>
-                {% endif %}
             </div>
+
+            {% if staff_rows %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Staff member</th>
+                            <th>Status</th>
+                            <th>Assignments</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in staff_rows %}
+                        {% set member = row.user %}
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="avatar" style="width: 32px; height: 32px; font-size: 0.72rem;">{{ (member.name or "?")[0] | upper }}</span>
+                                    <div>
+                                        <div class="fw-bold">{{ member.name }}</div>
+                                        <div class="small text-muted">{{ member.email }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                {% if member.is_active %}
+                                <span class="status-pill status-checked_in">Active</span>
+                                {% else %}
+                                <span class="status-pill status-cancelled">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-muted">
+                                {{ row.assignment_count }} session{{ "" if row.assignment_count == 1 else "s" }}
+                            </td>
+                            <td class="text-end">
+                                <form method="POST" action="{{ url_for('organizer.toggle_staff_active', staff_id=member.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="next" value="{{ url_for('organizer.create_staff') }}">
+                                    <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if member.is_active else 'btn-outline-secondary' }}">
+                                        {{ "Deactivate" if member.is_active else "Reactivate" }}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-4 pt-2">
+                <div class="empty-state" style="padding: 2.4rem 1rem;">
+                    <div class="icon">{{ icon("users", 30) }}</div>
+                    <h3>No staff accounts yet</h3>
+                    <p>Create the first check-in account using the form on the left.</p>
+                </div>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>

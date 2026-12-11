@@ -1,151 +1,231 @@
 {% extends "base.html" %}
-{% block title %}Organizer Dashboard | Event Registration System{% endblock %}
+{% from "_macros.html" import icon, status_pill %}
+{% block title %}Organizer dashboard | Gather{% endblock %}
+{% block page_name %}Dashboard{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+{% set k = data.kpis %}
+<div class="page-head">
     <div>
-        <h2 class="mb-0">Organizer Dashboard</h2>
-        <p class="text-muted small mb-0">Live attendance, capacity utilization, and 14-day check-in trends.</p>
+        <div class="eyebrow">Organizer overview</div>
+        <h1 class="page-title">Good to see you, {{ current_user.name.split(' ')[0] }}.</h1>
+        <p class="page-sub">Live attendance, capacity and 14-day check-in trends across your active events.</p>
     </div>
-    <div class="d-flex gap-2">
-        <a href="{{ url_for('events.create_event') }}" class="btn btn-success btn-sm">+ New Event</a>
-        <a href="{{ url_for('registrations.list_registrations') }}" class="btn btn-outline-primary btn-sm">Registrations</a>
-    </div>
-</div>
-
-<div class="row g-3 mb-4">
-    <div class="col-sm-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted small">Sessions Happening Today</div>
-                <div class="display-6 fw-bold mt-1">{{ data.kpis.sessions_today }}</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-sm-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted small">Check-ins Today</div>
-                <div class="display-6 fw-bold text-success mt-1">{{ data.kpis.checkins_today }}</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-sm-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted small">Expired This Week</div>
-                <div class="display-6 fw-bold text-warning mt-1">{{ data.kpis.expired_this_week }}</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-sm-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted small">Sessions at Capacity</div>
-                <div class="display-6 fw-bold text-danger mt-1">{{ data.kpis.sessions_at_capacity }}</div>
-            </div>
-        </div>
+    <div class="page-actions">
+        <a href="{{ url_for('events.create_event') }}" class="btn btn-primary">{{ icon("plus", 15) }} New event</a>
+        <a href="{{ url_for('registrations.list_registrations') }}" class="btn btn-outline-secondary">All registrations</a>
     </div>
 </div>
 
-<div class="row g-4 mb-4">
-    <div class="col-lg-5">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3">
-                <h6 class="mb-0">Registrations by Status</h6>
+<div class="kpi-grid">
+    <div class="kpi-card accent">
+        <div class="kpi-label">Sessions today</div>
+        <div class="kpi-value">{{ k.sessions_today }}</div>
+        <div class="kpi-meta">{{ icon("calendar", 13) }} happening now or later today</div>
+        <span class="kpi-icon">{{ icon("calendar", 17) }}</span>
+    </div>
+    <div class="kpi-card success">
+        <div class="kpi-label">Checked in today</div>
+        <div class="kpi-value">{{ k.checkins_today }}</div>
+        <div class="kpi-meta">{{ icon("check", 13) }} attendees at the door</div>
+        <span class="kpi-icon">{{ icon("check", 17) }}</span>
+    </div>
+    <div class="kpi-card warning">
+        <div class="kpi-label">Expired this week</div>
+        <div class="kpi-value">{{ k.expired_this_week }}</div>
+        <div class="kpi-meta">{{ icon("clock", 13) }} holds that released themselves</div>
+        <span class="kpi-icon">{{ icon("clock", 17) }}</span>
+    </div>
+    <div class="kpi-card danger">
+        <div class="kpi-label">Sessions at capacity</div>
+        <div class="kpi-value">{{ k.sessions_at_capacity }}</div>
+        <div class="kpi-meta">{{ icon("bell", 13) }} no seats left right now</div>
+        <span class="kpi-icon">{{ icon("bell", 17) }}</span>
+    </div>
+</div>
+
+<div class="surface p-3 mb-4 d-flex flex-wrap gap-4 align-items-center" style="gap: 1.5rem !important;">
+    <div class="summary-tile flex-grow-1">
+        <div class="label">Events</div>
+        <div class="value">{{ k.total_events or 0 }}</div>
+    </div>
+    <div class="summary-tile flex-grow-1">
+        <div class="label">Sessions</div>
+        <div class="value">{{ k.total_sessions }}</div>
+    </div>
+    <div class="summary-tile flex-grow-1">
+        <div class="label">Registrations</div>
+        <div class="value">{{ k.total_registrations }}</div>
+    </div>
+    <div class="summary-tile flex-grow-1">
+        <div class="label">Active staff</div>
+        <div class="value">{{ k.total_staff or 0 }}</div>
+    </div>
+</div>
+
+<div class="dash-grid">
+    <div class="card chart-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">Registrations by Status</h6>
+            <a href="{{ url_for('registrations.list_registrations') }}" class="small fw-bold">View list</a>
+        </div>
+        <div class="card-body">
+            {% if k.total_registrations > 0 %}
+            <div class="chart-box short"><canvas id="statusChart"></canvas></div>
+            <div class="d-flex flex-wrap gap-3 justify-content-center mt-3">
+                {% for label in data.charts.status.labels %}
+                <span class="small text-muted d-inline-flex align-items-center gap-1">
+                    <span class="status-pill status-{{ label | lower | replace(' ', '_') }}">{{ label }}</span>
+                    {{ data.charts.status["values"][loop.index0] }}
+                </span>
+                {% endfor %}
             </div>
-            <div class="card-body">
-                {% if data.kpis.total_registrations > 0 %}
-                <canvas id="statusChart" height="240"></canvas>
-                {% else %}
-                <p class="text-muted text-center my-5">No registration data yet.</p>
-                {% endif %}
+            {% else %}
+            <div class="empty-state" style="padding: 2.2rem 1rem;">
+                <div class="icon">{{ icon("ticket", 28) }}</div>
+                <h3>No registration data yet</h3>
+                <p>Once attendees reserve seats, their status breakdown appears here.</p>
             </div>
+            {% endif %}
         </div>
     </div>
 
-    <div class="col-lg-7">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3">
-                <h6 class="mb-0">Check-ins Over Last 14 Days</h6>
-            </div>
-            <div class="card-body">
-                <canvas id="checkins14dChart" height="240"></canvas>
-            </div>
+    <div class="card chart-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">Check-ins over the last 14 days</h6>
+            <span class="badge bg-light">{{ data.charts.checkins_14d["values"] | sum }} total</span>
+        </div>
+        <div class="card-body">
+            <div class="chart-box short"><canvas id="checkins14dChart"></canvas></div>
         </div>
     </div>
 </div>
 
-<div class="row g-4 mb-4">
-    <div class="col-12">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white py-3">
-                <h6 class="mb-0">Session-wise Registrations vs. Capacity</h6>
-            </div>
-            <div class="card-body">
-                {% if data.session_stats %}
-                <canvas id="sessionChart" height="110"></canvas>
-                {% else %}
-                <p class="text-muted text-center my-4">No active sessions yet. Create an event and add sessions to view session charts.</p>
-                {% endif %}
-            </div>
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Session-wise registrations vs. capacity</h6>
+        <a href="{{ url_for('sessions.list_sessions') }}" class="small fw-bold">All sessions</a>
+    </div>
+    <div class="card-body">
+        {% if data.session_stats %}
+        <div class="chart-box"><canvas id="sessionChart"></canvas></div>
+        {% else %}
+        <div class="empty-state" style="padding: 2.2rem 1rem;">
+            <div class="icon">{{ icon("clock", 28) }}</div>
+            <h3>No active sessions yet</h3>
+            <p>Create an event and add sessions to compare occupancy against capacity.</p>
+            <a class="btn btn-primary btn-sm" href="{{ url_for('events.create_event') }}">Create an event</a>
         </div>
+        {% endif %}
     </div>
 </div>
 
-<div class="row g-4">
-    <div class="col-lg-6">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3">
-                <h6 class="mb-0">Sessions Happening Today</h6>
-            </div>
-            <div class="card-body p-0">
-                {% if data.sessions_today %}
-                <ul class="list-group list-group-flush">
-                    {% for item in data.sessions_today %}
-                    {% set s = item.session %}
-                    <li class="list-group-item d-flex justify-content-between align-items-center">
-                        <div>
-                            <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}" class="fw-medium text-decoration-none">{{ s.title }}</a>
-                            <div class="small text-muted">{{ s.event.title }} &middot; {{ s.location }}</div>
-                        </div>
-                        <span class="badge {{ 'bg-danger' if item.is_full else 'bg-primary' }}">
+<div class="dash-grid">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">Sessions happening today</h6>
+            <span class="badge bg-light">{{ data.sessions_today | length }}</span>
+        </div>
+        <div class="card-body">
+            {% if data.sessions_today %}
+            <div class="list-clean">
+                {% for item in data.sessions_today %}
+                {% set s = item.session %}
+                <div class="list-row">
+                    <div class="grow">
+                        <a class="title" href="{{ url_for('sessions.session_detail', session_id=s.id) }}">{{ s.title }}</a>
+                        <p class="meta">{{ s.event.title }} &middot; {{ s.location }} &middot; {{ s.start_time | format_time }}</p>
+                    </div>
+                    <div class="end">
+                        <span class="status-pill {{ 'status-expired' if item.is_full else 'status-confirmed' }}">
                             {{ item.occupied }}/{{ s.capacity }}
                         </span>
-                    </li>
-                    {% endfor %}
-                </ul>
-                {% else %}
-                <p class="text-muted p-3 mb-0 small">No sessions scheduled for today.</p>
-                {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
             </div>
+            {% else %}
+            <p class="text-muted small mb-0">No sessions scheduled for today.</p>
+            {% endif %}
         </div>
     </div>
 
-    <div class="col-lg-6">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                <h6 class="mb-0">Sessions Currently at Capacity</h6>
-                <a href="{{ url_for('alerts.list_alerts') }}" class="small text-decoration-none">View Alerts</a>
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">Sessions currently at capacity</h6>
+            <a href="{{ url_for('alerts.list_alerts') }}" class="small fw-bold">Alerts</a>
+        </div>
+        <div class="card-body">
+            {% if data.sessions_at_capacity %}
+            <div class="list-clean">
+                {% for item in data.sessions_at_capacity %}
+                {% set s = item.session %}
+                <div class="list-row">
+                    <div class="grow">
+                        <a class="title" href="{{ url_for('sessions.session_detail', session_id=s.id) }}">{{ s.title }}</a>
+                        <p class="meta">{{ s.event.title }}</p>
+                    </div>
+                    <div class="end">
+                        <span class="status-pill status-expired">Full</span>
+                    </div>
+                </div>
+                {% endfor %}
             </div>
-            <div class="card-body p-0">
-                {% if data.sessions_at_capacity %}
-                <ul class="list-group list-group-flush">
-                    {% for item in data.sessions_at_capacity %}
-                    {% set s = item.session %}
-                    <li class="list-group-item d-flex justify-content-between align-items-center">
-                        <div>
-                            <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}" class="fw-medium text-decoration-none">{{ s.title }}</a>
-                            <div class="small text-muted">{{ s.event.title }}</div>
-                        </div>
-                        <span class="badge bg-danger">{{ item.occupied }}/{{ s.capacity }} Full</span>
-                    </li>
-                    {% endfor %}
-                </ul>
-                {% else %}
-                <p class="text-muted p-3 mb-0 small">No sessions are currently at full capacity.</p>
-                {% endif %}
+            {% else %}
+            <p class="text-muted small mb-0">No sessions are at full capacity right now.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="dash-grid">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">Upcoming sessions</h6>
+            <a href="{{ url_for('sessions.list_sessions') }}" class="small fw-bold">See all</a>
+        </div>
+        <div class="card-body">
+            {% if data.upcoming_sessions %}
+            <div class="list-clean">
+                {% for item in data.upcoming_sessions %}
+                {% set s = item.session %}
+                <div class="list-row">
+                    <div class="grow">
+                        <a class="title" href="{{ url_for('sessions.session_detail', session_id=s.id) }}">{{ s.title }}</a>
+                        <p class="meta">{{ s.start_time | format_dt }} &middot; {{ s.event.title }}</p>
+                    </div>
+                    <div class="end small text-muted">{{ item.remaining }} open</div>
+                </div>
+                {% endfor %}
             </div>
+            {% else %}
+            <p class="text-muted small mb-0">Nothing scheduled ahead yet.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">Latest registrations</h6>
+            <a href="{{ url_for('registrations.list_registrations') }}" class="small fw-bold">All</a>
+        </div>
+        <div class="card-body">
+            {% if data.recent_registrations %}
+            <div class="list-clean">
+                {% for reg in data.recent_registrations %}
+                <div class="list-row">
+                    <span class="avatar" style="width: 32px; height: 32px; font-size: 0.72rem;">{{ (reg.attendee_name or "?")[0] | upper }}</span>
+                    <div class="grow">
+                        <a class="title" href="{{ url_for('registrations.registration_detail', reg_id=reg.id) }}">{{ reg.attendee_name }}</a>
+                        <p class="meta">{{ reg.session.title }} &middot; reserved {{ reg.reserved_at | format_date_short }}</p>
+                    </div>
+                    <div class="end">{{ status_pill(reg.status) }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">No registrations yet.</p>
+            {% endif %}
         </div>
     </div>
 </div>
@@ -155,6 +235,9 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
 const chartData = {{ data.charts | tojson }};
+const palette = ["#c94b2b", "#2f5d7c", "#2f6b4f", "#9a6418", "#b13b3b", "#8f8b81"];
+const grid = "rgba(25, 25, 23, 0.08)";
+const tick = { color: "#6f6c64", font: { size: 11, family: "Manrope" } };
 
 const statusCanvas = document.getElementById("statusChart");
 if (statusCanvas) {
@@ -162,12 +245,12 @@ if (statusCanvas) {
         type: "doughnut",
         data: {
             labels: chartData.status.labels,
-            datasets: [{
-                data: chartData.status.values,
-                backgroundColor: ["#ffc107", "#0dcaf0", "#198754", "#6c757d", "#dc3545"]
-            }]
+            datasets: [{ data: chartData.status.values, backgroundColor: palette, borderWidth: 0 }]
         },
-        options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+        options: {
+            responsive: true, maintainAspectRatio: false, cutout: "68%",
+            plugins: { legend: { display: false } }
+        }
     });
 }
 
@@ -180,15 +263,18 @@ if (checkinsCanvas) {
             datasets: [{
                 label: "Check-ins",
                 data: chartData.checkins_14d.values,
-                borderColor: "#198754",
-                backgroundColor: "rgba(25, 135, 84, 0.15)",
-                fill: true,
-                tension: 0.25
+                borderColor: "#c94b2b",
+                backgroundColor: "rgba(201, 75, 43, 0.12)",
+                fill: true, tension: 0.32, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4
             }]
         },
         options: {
-            responsive: true,
-            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: tick },
+                y: { beginAtZero: true, grid: { color: grid }, ticks: { ...tick, precision: 0 } }
+            }
         }
     });
 }
@@ -200,26 +286,18 @@ if (sessionCanvas) {
         data: {
             labels: chartData.sessions.labels,
             datasets: [
-                {
-                    label: "Occupied Seats",
-                    data: chartData.sessions.occupied,
-                    backgroundColor: "#0d6efd"
-                },
-                {
-                    label: "Checked In",
-                    data: chartData.sessions.checked_in,
-                    backgroundColor: "#198754"
-                },
-                {
-                    label: "Capacity",
-                    data: chartData.sessions.capacity,
-                    backgroundColor: "#dee2e6"
-                }
+                { label: "Occupied seats", data: chartData.sessions.occupied, backgroundColor: "#191917", borderRadius: 6, maxBarThickness: 28 },
+                { label: "Checked in", data: chartData.sessions.checked_in, backgroundColor: "#2f6b4f", borderRadius: 6, maxBarThickness: 28 },
+                { label: "Capacity", data: chartData.sessions.capacity, backgroundColor: "#e8e3d8", borderRadius: 6, maxBarThickness: 28 }
             ]
         },
         options: {
-            responsive: true,
-            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: "bottom", labels: { boxWidth: 10, boxHeight: 10, color: "#6f6c64", font: { size: 11, family: "Manrope" } } } },
+            scales: {
+                x: { grid: { display: false }, ticks: tick },
+                y: { beginAtZero: true, grid: { color: grid }, ticks: { ...tick, precision: 0 } }
+            }
         }
     });
 }

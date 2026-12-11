@@ -1,7 +1,12 @@
-
 from datetime import datetime, timezone
 
+from sqlalchemy import event
+
 from app.extensions import db
+
+
+class ImmutableHistoryError(RuntimeError):
+    """Raised when application code tries to rewrite the audit trail."""
 
 
 class RegistrationHistory(db.Model):
@@ -45,3 +50,17 @@ class RegistrationHistory(db.Model):
 
     def __repr__(self):
         return f"<RegistrationHistory {self.registration_id}>"
+
+
+@event.listens_for(RegistrationHistory, "before_update")
+def _reject_history_update(mapper, connection, target):
+    raise ImmutableHistoryError(
+        "Registration history is append-only and cannot be edited."
+    )
+
+
+@event.listens_for(RegistrationHistory, "before_delete")
+def _reject_history_delete(mapper, connection, target):
+    raise ImmutableHistoryError(
+        "Registration history is append-only and cannot be deleted."
+    )

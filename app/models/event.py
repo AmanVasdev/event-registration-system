@@ -1,6 +1,8 @@
-
 from datetime import datetime, timezone
 
+from sqlalchemy import CheckConstraint
+
+from app.constants import DEFAULT_EVENT_CATEGORY
 from app.extensions import db
 
 
@@ -11,6 +13,13 @@ class Event(db.Model):
 
     title = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text, nullable=True)
+    category = db.Column(
+        db.String(40),
+        nullable=False,
+        default=DEFAULT_EVENT_CATEGORY,
+        server_default=DEFAULT_EVENT_CATEGORY,
+    )
+    cover_image_url = db.Column(db.String(500), nullable=True)
 
     venue = db.Column(db.String(255), nullable=False)
 
@@ -32,6 +41,10 @@ class Event(db.Model):
     )
 
     organizer = db.relationship("User", backref="events")
+
+    __table_args__ = (
+        CheckConstraint("end_date > start_date", name="check_event_dates"),
+    )
 
     def __repr__(self):
         return f"<Event {self.title}>"

@@ -1,14 +1,12 @@
-
-from flask import Blueprint, render_template, redirect, url_for, flash
-from flask_login import login_required
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import current_user
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, SubmitField
+from wtforms import PasswordField, StringField, SubmitField
 from wtforms.validators import DataRequired, Email, Length
-from werkzeug.security import generate_password_hash
 
-from app.extensions import db
-from app.models import User
 from app.routes.decorators import role_required
+from app.services import staff_service
+from app.services.exceptions import ServiceError
 
 
 organizer = Blueprint("organizer", __name__)
@@ -16,56 +14,70 @@ organizer = Blueprint("organizer", __name__)
 
 class StaffForm(FlaskForm):
     name = StringField(
-        "Staff Name",
+        "Staff name",
         validators=[DataRequired(), Length(max=120)]
     )
 
     email = StringField(
-        "Staff Email",
+        "Staff email",
         validators=[DataRequired(), Email(), Length(max=255)]
     )
 
     password = PasswordField(
-        "Temporary Password",
-        validators=[DataRequired(), Length(min=12)]
+        "Temporary password",
+        validators=[DataRequired(), Length(min=12, max=128)]
     )
 
-    submit = SubmitField("Create Staff Account")
+    submit = SubmitField("Create staff account")
 
 
+@organizer.route("/staff", methods=["GET"])
 @organizer.route("/staff/create", methods=["GET", "POST"])
-@login_required
 @role_required("organizer")
 def create_staff():
     form = StaffForm()
 
     if form.validate_on_submit():
-        email = form.email.data.strip().lower()
-
-        existing_user = User.query.filter_by(email=email).first()
-
-        if existing_user:
-            flash("An account with this email already exists.", "danger")
-            staff_members = User.query.filter_by(role="staff").order_by(User.created_at.desc()).all()
-            return render_template("organizer/create_staff.html", form=form, staff_members=staff_members)
-
-        staff = User(
-            name=form.name.data.strip(),
-            email=email,
-            password_hash=generate_password_hash(form.password.data),
-            role="staff",
-            is_active=True
-        )
-
         try:
-            db.session.add(staff)
-            db.session.commit()
-            flash("Staff account created successfully!", "success")
+            staff_service.create_staff(
+                actor=current_user,
+                name=form.name.data,
+                email=form.email.data,
+                password=form.password.data,
+            )
+            flash("Staff account created successfully.", "success")
             return redirect(url_for("organizer.create_staff"))
+        except ServiceError as exc:
+            flash(str(exc), "danger")
 
-        except Exception:
-            db.session.rollback()
-            flash("Unable to create staff account. Please try again.", "danger")
+    return render_template(
+        "organizer/create_staff.html",
+        form=form,
+        staff_rows=staff_service.list_staff_with_counts(),
+    )
 
-    staff_members = User.query.filter_by(role="staff").order_by(User.created_at.desc()).all()
-    return render_template("organizer/create_staff.html", form=form, staff_members=staff_members)
+
+@organizer.route("/staff/<int:staff_id>/toggle-active", methods=["POST"])
+@role_required("organizer")
+def toggle_staff_active(staff_id):
+    next_url = request.form.get("next", "").strip()
+    try:
+        staff = staff_service.list_staff()
+        target = next((user for user in staff if user.id == staff_id), None)
+        if target is None:
+            raise ServiceError("Staff account not found.")
+        updated = staff_service.set_staff_active(
+            actor=current_user,
+            staff_id=staff_id,
+            is_active=not target.is_active,
+        )
+        flash(
+            f"{updated.name} is now {'active' if updated.is_active else 'inactive'}.",
+            "success",
+        )
+    except ServiceError as exc:
+        flash(str(exc), "danger")
+
+    if next_url.startswith("/") and not next_url.startswith("//"):
+        return redirect(next_url)
+    return redirect(url_for("organizer.create_staff"))

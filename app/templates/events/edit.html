@@ -1,58 +1,87 @@
 {% extends "base.html" %}
-{% block title %}Edit Event | Event Registration System{% endblock %}
+{% from "_macros.html" import icon %}
+{% block title %}Edit {{ event.title }} | Gather{% endblock %}
+{% block page_name %}Edit event{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <h2 class="mb-4">Edit Event</h2>
+<div class="page-head">
+    <div>
+        <div class="eyebrow">Organize</div>
+        <h1 class="page-title">Edit event</h1>
+        <p class="page-sub">{{ event.title }}</p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('events.event_detail', event_id=event.id) }}" class="btn btn-outline-secondary">Back to event</a>
+    </div>
+</div>
 
-                <form method="POST">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if event.is_archived %}
+<div class="alert alert-warning">This event is archived. Restore it before editing its details or sessions.</div>
+{% endif %}
 
-                    <div class="mb-3">
-                        <label for="title" class="form-label">Event Title *</label>
-                        <input type="text" id="title" name="title" class="form-control" maxlength="200"
-                            value="{{ event.title }}" required>
-                    </div>
+<form method="POST" data-submit-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="surface p-4">
+                <div class="mb-3">
+                    <label for="title" class="form-label">Event title *</label>
+                    <input type="text" id="title" name="title" class="form-control" maxlength="200"
+                           value="{{ event.title }}" required>
+                </div>
 
-                    <div class="mb-3">
-                        <label for="description" class="form-label">Description</label>
-                        <textarea id="description" name="description" class="form-control"
-                            rows="4">{{ event.description or "" }}</textarea>
-                    </div>
+                <div class="mb-3">
+                    <label for="description" class="form-label">Description</label>
+                    <textarea id="description" name="description" class="form-control" rows="5">{{ event.description or "" }}</textarea>
+                </div>
 
-                    <div class="mb-3">
+                <div class="row">
+                    <div class="col-md-7 mb-3">
                         <label for="venue" class="form-label">Venue *</label>
                         <input type="text" id="venue" name="venue" class="form-control" maxlength="255"
-                            value="{{ event.venue }}" required>
+                               value="{{ event.venue }}" required>
                     </div>
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="start_date" class="form-label">Start Date and Time *</label>
-                            <input type="datetime-local" id="start_date" name="start_date" class="form-control"
-                                value="{{ event.start_date | format_dt_input }}" required>
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label for="end_date" class="form-label">End Date and Time *</label>
-                            <input type="datetime-local" id="end_date" name="end_date" class="form-control"
-                                value="{{ event.end_date | format_dt_input }}" required>
-                        </div>
+                    <div class="col-md-5 mb-3">
+                        <label for="category" class="form-label">Category *</label>
+                        <select id="category" name="category" class="form-select">
+                            {% for c in categories %}
+                            <option value="{{ c }}" {{ "selected" if event.category == c else "" }}>{{ c }}</option>
+                            {% endfor %}
+                        </select>
                     </div>
+                </div>
 
-                    <button type="submit" class="btn btn-primary w-100">
-                        Save Changes
-                    </button>
-                </form>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="start_date" class="form-label">Starts *</label>
+                        <input type="datetime-local" id="start_date" name="start_date" class="form-control"
+                               value="{{ event.start_date | format_dt_input }}" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="end_date" class="form-label">Ends *</label>
+                        <input type="datetime-local" id="end_date" name="end_date" class="form-control"
+                               value="{{ event.end_date | format_dt_input }}" required>
+                    </div>
+                </div>
+                <div class="form-text mb-0">Changing the dates is blocked if an existing session would fall outside them.</div>
+            </div>
+        </div>
 
-                <a href="{{ url_for('events.list_events') }}" class="btn btn-outline-secondary w-100 mt-3">
-                    Cancel
-                </a>
+        <div class="col-lg-4">
+            <div class="surface p-4 mb-4">
+                <h2 class="mb-2" style="font-size: 1.05rem;">Cover image</h2>
+                <p class="text-muted small">Optional https image URL. Leave empty for a category photograph.</p>
+                <label for="cover_image_url" class="form-label">Image URL</label>
+                <input type="url" id="cover_image_url" name="cover_image_url" class="form-control"
+                       maxlength="500" value="{{ event.cover_image_url or '' }}"
+                       placeholder="https://images.example.com/cover.jpg">
+            </div>
+
+            <div class="surface p-4">
+                <button type="submit" class="btn btn-primary w-100">Save changes</button>
+                <a href="{{ url_for('events.event_detail', event_id=event.id) }}" class="btn btn-ghost w-100 mt-2">Cancel</a>
             </div>
         </div>
     </div>
-</div>
+</form>
 {% endblock %}

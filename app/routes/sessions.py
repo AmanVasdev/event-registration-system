@@ -1,3 +1,5 @@
+from collections import Counter
+
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
@@ -132,6 +134,7 @@ def session_detail(session_id):
         staff for staff in list_active_staff() if staff.id not in assigned_user_ids
     ]
     registrations = get_session_registrations(session_obj.id, current_user)
+    status_counts = Counter(reg.status for reg in registrations)
 
     return render_template(
         "sessions/detail.html",
@@ -141,6 +144,7 @@ def session_detail(session_id):
         assignments=assignments,
         available_staff=available_staff,
         registrations=registrations,
+        status_counts=status_counts,
     )
 
 

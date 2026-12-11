@@ -1,89 +1,106 @@
 {% extends "base.html" %}
-{% block title %}{{ session_obj.title }} | Session Details{% endblock %}
+{% from "_macros.html" import icon, status_pill %}
+{% block title %}{{ session_obj.title }} | Gather{% endblock %}
+{% block page_name %}Session{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+{% set pct = ((occupied / session_obj.capacity) * 100) | round | int if session_obj.capacity else 0 %}
+<div class="page-head">
     <div>
-        <div class="text-muted small mb-1">
-            Event:
+        <div class="eyebrow">
             {% if current_user.role == 'organizer' %}
             <a href="{{ url_for('events.event_detail', event_id=session_obj.event.id) }}">{{ session_obj.event.title }}</a>
             {% else %}
             {{ session_obj.event.title }}
             {% endif %}
+            &middot; {{ session_obj.start_time | format_date }}
         </div>
-        <h2 class="mb-1">{{ session_obj.title }}</h2>
-        <p class="text-muted mb-0">
-            <strong>Location:</strong> {{ session_obj.location }} &middot;
-            {{ session_obj.start_time | format_dt }} &mdash; {{ session_obj.end_time | format_dt }}
+        <h1 class="page-title">{{ session_obj.title }}</h1>
+        <p class="page-sub">
+            {{ icon("pin", 14) }} {{ session_obj.location }} &nbsp;&middot;&nbsp;
+            {{ icon("clock", 14) }} {{ session_obj.start_time | format_time }} &ndash; {{ session_obj.end_time | format_time }}
         </p>
     </div>
-
-    <div class="d-flex flex-wrap gap-2">
-        <a href="{{ url_for('sessions.list_sessions') }}" class="btn btn-outline-secondary">All Sessions</a>
+    <div class="page-actions">
+        <a href="{{ url_for('sessions.list_sessions') }}" class="btn btn-outline-secondary">All sessions</a>
         {% if current_user.role == 'organizer' and not session_obj.event.is_archived %}
-        <a href="{{ url_for('sessions.edit_session_route', session_id=session_obj.id) }}" class="btn btn-outline-primary">
-            Edit Session
-        </a>
+        <a href="{{ url_for('sessions.edit_session_route', session_id=session_obj.id) }}" class="btn btn-outline-secondary">{{ icon("edit", 14) }} Edit</a>
         <form method="POST" action="{{ url_for('sessions.delete_session_route', session_id=session_obj.id) }}"
-            onsubmit="return confirm('Delete this session? This only works if no registrations exist.');">
+              data-confirm="Delete this session? This only works while it has no registrations.">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-outline-danger">Delete Session</button>
+            <button type="submit" class="btn btn-outline-danger">Delete session</button>
         </form>
         {% endif %}
     </div>
 </div>
 
-<div class="row g-4">
-    <div class="col-lg-7">
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-body">
-                <h5 class="card-title">Capacity &amp; Details</h5>
-                <p>{{ session_obj.description or "No session description provided." }}</p>
-                <div class="row text-center g-2 mt-2">
-                    <div class="col-4">
-                        <div class="p-2 bg-light rounded">
-                            <div class="text-muted small">Capacity</div>
-                            <div class="fs-5 fw-bold">{{ session_obj.capacity }}</div>
-                        </div>
-                    </div>
-                    <div class="col-4">
-                        <div class="p-2 bg-light rounded">
-                            <div class="text-muted small">Occupied</div>
-                            <div class="fs-5 fw-bold">{{ occupied }}</div>
-                        </div>
-                    </div>
-                    <div class="col-4">
-                        <div class="p-2 bg-light rounded">
-                            <div class="text-muted small">Remaining</div>
-                            <div class="fs-5 fw-bold {{ 'text-danger' if remaining == 0 else 'text-success' }}">{{ remaining }}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+<div class="row g-3 mb-4">
+    <div class="col-4">
+        <div class="summary-tile">
+            <div class="label">Capacity</div>
+            <div class="value">{{ session_obj.capacity }}</div>
         </div>
+    </div>
+    <div class="col-4">
+        <div class="summary-tile">
+            <div class="label">Occupied</div>
+            <div class="value">{{ occupied }}</div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="summary-tile">
+            <div class="label">Remaining</div>
+            <div class="value {{ 'text-danger' if remaining == 0 else 'text-success' }}">{{ remaining }}</div>
+        </div>
+    </div>
+</div>
 
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <h5 class="mb-0">Registrations ({{ registrations | length }})</h5>
+<div class="surface p-3 mb-4">
+    <div class="d-flex justify-content-between small mb-1">
+        <span class="text-muted">Seat utilization</span>
+        <strong>{{ pct }}%</strong>
+    </div>
+    <div class="progress">
+        <div class="progress-bar {{ 'bg-danger' if remaining == 0 else 'bg-primary' }}" style="width: {{ [pct, 100] | min }}%"></div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="surface">
+            <div class="p-4 pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h2 class="mb-1" style="font-size: 1.2rem;">Registrations ({{ registrations | length }})</h2>
+                    <p class="text-muted small mb-0">
+                        Reserved {{ status_counts.get('reserved', 0) }} &middot;
+                        Confirmed {{ status_counts.get('confirmed', 0) }} &middot;
+                        Checked in {{ status_counts.get('checked_in', 0) }} &middot;
+                        Cancelled {{ status_counts.get('cancelled', 0) }} &middot;
+                        Expired {{ status_counts.get('expired', 0) }}
+                    </p>
+                </div>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="{{ url_for('sessions.export_csv_route', session_id=session_obj.id) }}"
-                        class="btn btn-sm btn-outline-secondary">Export Check-in CSV</a>
+                    <a href="{{ url_for('sessions.export_csv_route', session_id=session_obj.id) }}" class="btn btn-sm btn-outline-secondary">
+                        {{ icon("download", 14) }} Export
+                    </a>
                     {% if current_user.role == 'organizer' and not session_obj.event.is_archived %}
-                    <a href="{{ url_for('sessions.import_csv_route', session_id=session_obj.id) }}"
-                        class="btn btn-sm btn-outline-primary">Import CSV</a>
+                    <a href="{{ url_for('sessions.import_csv_route', session_id=session_obj.id) }}" class="btn btn-sm btn-outline-secondary">
+                        {{ icon("upload", 14) }} Import
+                    </a>
                     {% endif %}
                     {% if not session_obj.event.is_archived %}
-                    <a href="{{ url_for('registrations.create_registration_route', session_id=session_obj.id) }}"
-                        class="btn btn-sm btn-success">+ Reserve Attendee</a>
+                    <a href="{{ url_for('registrations.create_registration_route', session_id=session_obj.id) }}" class="btn btn-sm btn-primary">
+                        {{ icon("plus", 14) }} Reserve attendee
+                    </a>
                     {% endif %}
                 </div>
             </div>
+
             <div class="card-body p-0">
                 {% if registrations %}
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
+                        <thead>
                             <tr>
                                 <th>Attendee</th>
                                 <th>Status</th>
@@ -94,21 +111,10 @@
                             {% for reg in registrations %}
                             <tr>
                                 <td>
-                                    <div class="fw-medium">{{ reg.attendee_name }}</div>
+                                    <a class="fw-semibold" href="{{ url_for('registrations.registration_detail', reg_id=reg.id) }}">{{ reg.attendee_name }}</a>
                                     <div class="small text-muted">{{ reg.attendee_email }}</div>
                                 </td>
-                                <td>
-                                    {% set badge_map = {
-                                        'reserved': 'bg-warning text-dark',
-                                        'confirmed': 'bg-info text-dark',
-                                        'checked_in': 'bg-success',
-                                        'cancelled': 'bg-secondary',
-                                        'expired': 'bg-danger'
-                                    } %}
-                                    <span class="badge {{ badge_map.get(reg.status, 'bg-secondary') }}">
-                                        {{ reg.status | replace('_', ' ') | title }}
-                                    </span>
-                                </td>
+                                <td>{{ status_pill(reg.status) }}</td>
                                 <td class="text-end">
                                     <div class="d-inline-flex gap-1">
                                         {% if reg.status == 'reserved' %}
@@ -121,11 +127,10 @@
                                         <form method="POST" action="{{ url_for('registrations.transition_registration_route', reg_id=reg.id) }}">
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                             <input type="hidden" name="next" value="{{ url_for('sessions.session_detail', session_id=session_obj.id) }}">
-                                            <button type="submit" name="new_status" value="checked_in" class="btn btn-sm btn-success">Check In</button>
+                                            <button type="submit" name="new_status" value="checked_in" class="btn btn-sm btn-success">Check in</button>
                                         </form>
                                         {% endif %}
-                                        <a href="{{ url_for('registrations.registration_detail', reg_id=reg.id) }}"
-                                            class="btn btn-sm btn-outline-secondary">Timeline</a>
+                                        <a href="{{ url_for('registrations.registration_detail', reg_id=reg.id) }}" class="btn btn-sm btn-outline-secondary">Timeline</a>
                                     </div>
                                 </td>
                             </tr>
@@ -134,59 +139,68 @@
                     </table>
                 </div>
                 {% else %}
-                <div class="p-4 text-center text-muted small">
+                <div class="p-4 text-center text-muted">
                     No registrations for this session yet.
+                    {% if not session_obj.event.is_archived %}
+                    <div class="mt-2">
+                        <a class="btn btn-sm btn-primary" href="{{ url_for('registrations.create_registration_route', session_id=session_obj.id) }}">Reserve the first attendee</a>
+                    </div>
+                    {% endif %}
                 </div>
                 {% endif %}
             </div>
         </div>
     </div>
 
-    <div class="col-lg-5">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white py-3">
-                <h5 class="mb-0">Assigned Check-in Staff</h5>
-            </div>
-            <div class="card-body">
-                {% if current_user.role == 'organizer' and not session_obj.event.is_archived %}
-                    {% if available_staff %}
-                    <form method="POST" action="{{ url_for('sessions.assign_staff_route', session_id=session_obj.id) }}" class="d-flex gap-2 mb-3">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <select name="staff_user_id" class="form-select" required>
-                            <option value="">Select staff member...</option>
+    <div class="col-lg-4">
+        <div class="surface p-4 mb-4">
+            <h2 class="mb-3" style="font-size: 1.1rem;">Assigned check-in staff</h2>
+            {% if current_user.role == 'organizer' and not session_obj.event.is_archived %}
+                {% if available_staff %}
+                <form method="POST" action="{{ url_for('sessions.assign_staff_route', session_id=session_obj.id) }}" class="mb-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="form-label" for="staff_user_id">Add a staff member</label>
+                    <div class="d-flex gap-2">
+                        <select name="staff_user_id" id="staff_user_id" class="form-select form-select-sm" required>
+                            <option value="">Select staff...</option>
                             {% for staff in available_staff %}
-                            <option value="{{ staff.id }}">{{ staff.name }} ({{ staff.email }})</option>
+                            <option value="{{ staff.id }}">{{ staff.name }}</option>
                             {% endfor %}
                         </select>
-                        <button type="submit" class="btn btn-primary text-nowrap">Assign</button>
-                    </form>
-                    {% else %}
-                    <p class="text-muted small mb-3">All active staff members are assigned (or no staff accounts exist yet).</p>
-                    {% endif %}
-                {% endif %}
-
-                {% if assignments %}
-                <ul class="list-group list-group-flush">
-                    {% for a in assignments %}
-                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                        <div>
-                            <div class="fw-medium">{{ a.user.name }}</div>
-                            <div class="small text-muted">{{ a.user.email }}</div>
-                        </div>
-                        {% if current_user.role == 'organizer' %}
-                        <form method="POST"
-                            action="{{ url_for('sessions.remove_staff_route', session_id=session_obj.id, user_id=a.user_id) }}">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
-                        </form>
-                        {% endif %}
-                    </li>
-                    {% endfor %}
-                </ul>
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">Assign</button>
+                    </div>
+                </form>
                 {% else %}
-                <p class="text-muted mb-0">No staff assigned to this session yet.</p>
+                <p class="text-muted small mb-3">All active staff are already assigned, or no staff accounts exist yet.</p>
                 {% endif %}
+            {% endif %}
+
+            {% if assignments %}
+            <div class="list-clean">
+                {% for a in assignments %}
+                <div class="list-row">
+                    <span class="avatar" style="width: 32px; height: 32px; font-size: 0.72rem;">{{ (a.user.name or "?")[0] | upper }}</span>
+                    <div class="grow">
+                        <div class="title">{{ a.user.name }}</div>
+                        <p class="meta">{{ a.user.email }}</p>
+                    </div>
+                    {% if current_user.role == 'organizer' %}
+                    <form method="POST" action="{{ url_for('sessions.remove_staff_route', session_id=session_obj.id, user_id=a.user_id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-ghost">Remove</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endfor %}
             </div>
+            {% else %}
+            <p class="text-muted small mb-0">No staff assigned to this session yet.</p>
+            {% endif %}
+        </div>
+
+        <div class="surface p-4">
+            <h2 class="mb-2" style="font-size: 1.1rem;">About this session</h2>
+            <p class="text-muted mb-0">{{ session_obj.description or "No session description provided." }}</p>
         </div>
     </div>
 </div>

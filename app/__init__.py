@@ -1,11 +1,28 @@
 import logging
+from datetime import datetime
 
-from flask import Flask, jsonify, redirect, render_template, url_for
+from flask import Flask, jsonify, render_template, request
 from flask_login import current_user
+from flask_wtf.csrf import CSRFError
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
+from app.constants import EVENT_CATEGORIES
 from app.extensions import csrf, db, login_manager, migrate
-from app.utils.datetime_utils import format_dt, format_dt_input
+from app.utils.cover_images import event_cover
+from app.utils.datetime_utils import (
+    format_date,
+    format_date_short,
+    format_day,
+    format_day_number,
+    format_dt,
+    format_dt_input,
+    format_duration,
+    format_month,
+    format_time,
+)
 
 
 def create_app(test_config=None):
@@ -18,16 +35,28 @@ def create_app(test_config=None):
 
     # Check required configuration
     if not app.config.get("SECRET_KEY"):
-        raise RuntimeError("SECRET_KEY is missing from .env")
+        raise RuntimeError(
+            "SECRET_KEY is missing. Set it in the environment (or .env locally)."
+        )
 
     if not app.config.get("SQLALCHEMY_DATABASE_URI"):
-        raise RuntimeError("DATABASE_URL is missing from .env")
+        raise RuntimeError(
+            "DATABASE_URL is missing. Set it in the environment (or .env locally)."
+        )
 
-    # Configure logging
-    if not app.debug and not app.testing:
+    # Configure logging.  Do not log configuration values: DATABASE_URL and
+    # SECRET_KEY must never end up in Render's log stream.
+    if not app.testing:
         logging.basicConfig(
-            level=logging.INFO,
+            level=getattr(logging, str(app.config.get("LOG_LEVEL", "INFO")).upper(), logging.INFO),
             format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        )
+
+    # Render terminates TLS in front of Gunicorn.  ProxyFix makes request.url
+    # and request.is_secure reflect the original request.
+    if app.config.get("TRUST_PROXY"):
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1
         )
 
     # Initialize extensions
@@ -37,22 +66,36 @@ def create_app(test_config=None):
     from app import models  # noqa: F401
     from app.models import CapacityAlert, Event, Session, User
 
-    # Configure Flask-Login
+    # Configure Flask-Login.  Returning None for a deactivated user also ends
+    # any session that was created before the account was deactivated.
     @login_manager.user_loader
     def load_user(user_id):
         try:
-            return db.session.get(User, int(user_id))
+            user = db.session.get(User, int(user_id))
         except (ValueError, TypeError):
             return None
+        if user is None or not user.is_active:
+            return None
+        return user
 
     migrate.init_app(app, db)
     login_manager.init_app(app)
+    login_manager.login_message = "Please sign in to continue."
     login_manager.login_message_category = "warning"
     csrf.init_app(app)
 
     # Register Jinja helpers
     app.jinja_env.filters["format_dt"] = format_dt
     app.jinja_env.filters["format_dt_input"] = format_dt_input
+    app.jinja_env.filters["format_date"] = format_date
+    app.jinja_env.filters["format_date_short"] = format_date_short
+    app.jinja_env.filters["format_day"] = format_day
+    app.jinja_env.filters["format_day_number"] = format_day_number
+    app.jinja_env.filters["format_month"] = format_month
+    app.jinja_env.filters["format_time"] = format_time
+    app.jinja_env.filters["format_duration"] = format_duration
+    app.jinja_env.globals["event_cover"] = event_cover
+    app.jinja_env.globals["EVENT_CATEGORIES"] = EVENT_CATEGORIES
 
     @app.context_processor
     def inject_global_context():
@@ -69,12 +112,19 @@ def create_app(test_config=None):
                     )
                     .count()
                 )
-            except Exception:
+            except SQLAlchemyError:
                 app.logger.exception("Failed to query active capacity alert count.")
                 active_alert_count = 0
-        return {"active_alert_count": active_alert_count}
+        return {
+            "active_alert_count": active_alert_count,
+            "current_year": datetime.now().year,
+        }
 
     # Register blueprints
+    from app.routes.public import public_bp, home as public_home
+    app.register_blueprint(public_bp)
+    app.add_url_rule("/", endpoint="home", view_func=public_home)
+
     from app.routes.auth import auth
     app.register_blueprint(auth)
 
@@ -89,9 +139,6 @@ def create_app(test_config=None):
 
     from app.routes.sessions import sessions_bp
     app.register_blueprint(sessions_bp)
-
-    from app.routes.public import public_bp
-    app.register_blueprint(public_bp)
 
     from app.routes.registrations import registrations_bp
     app.register_blueprint(registrations_bp)
@@ -108,22 +155,43 @@ def create_app(test_config=None):
         count = expire_stale_reservations(commit=True)
         print(f"Expired {count} reservation(s).")
 
-    # Root route
-    @app.get("/")
-    def home():
-        if current_user.is_authenticated:
-            return redirect(url_for("dashboard.index"))
-        return redirect(url_for("public.public_events"))
-
-    # Health-check route
+    # Health checks.  /health is deliberately dependency-free so it can be
+    # used as a fast liveness probe.  /health/db checks the database and the
+    # migration revision, which is helpful when diagnosing a Render deploy.
     @app.get("/health")
     def health():
         return jsonify({
             "status": "success",
-            "message": "Event Registration System is running!"
+            "message": "Event Registration System is running!",
+        })
+
+    @app.get("/health/db")
+    def health_db():
+        try:
+            db.session.execute(text("SELECT 1"))
+            revision = db.session.execute(
+                text("SELECT version_num FROM alembic_version")
+            ).scalar()
+        except SQLAlchemyError as exc:
+            app.logger.error("Database health check failed: %s", exc)
+            return jsonify({
+                "status": "error",
+                "database": "unreachable",
+            }), 503
+        return jsonify({
+            "status": "success",
+            "database": "ok",
+            "migration_revision": revision,
         })
 
     # Error handlers
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(error):
+        return render_template(
+            "errors/400.html",
+            message="Your form session expired. Please go back, refresh the page and try again.",
+        ), 400
+
     @app.errorhandler(403)
     def forbidden(error):
         return render_template("errors/403.html"), 403
@@ -132,10 +200,34 @@ def create_app(test_config=None):
     def not_found(error):
         return render_template("errors/404.html"), 404
 
+    @app.errorhandler(413)
+    def too_large(error):
+        return render_template(
+            "errors/400.html",
+            message="That file is too large. The upload limit is 2 MB.",
+        ), 413
+
     @app.errorhandler(500)
     def internal_error(error):
         db.session.rollback()
-        app.logger.exception("Unhandled 500 error: %s", error)
+        app.logger.error(
+            "Unhandled 500 error: %s", error,
+            exc_info=(type(error), error, error.__traceback__),
+        )
         return render_template("errors/500.html"), 500
+
+    @app.after_request
+    def set_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        if request.is_secure:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
+        return response
 
     return app

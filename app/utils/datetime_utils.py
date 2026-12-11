@@ -58,9 +58,45 @@ def format_dt(dt: datetime | None, fmt: str = "%d %b %Y, %I:%M %p") -> str:
     return localized.strftime(fmt)
 
 
+def format_date(dt: datetime | None) -> str:
+    return format_dt(dt, "%d %b %Y")
+
+
+def format_day(dt: datetime | None) -> str:
+    return format_dt(dt, "%A, %d %B %Y")
+
+
+def format_time(dt: datetime | None) -> str:
+    return format_dt(dt, "%I:%M %p")
+
+
+def format_date_short(dt: datetime | None) -> str:
+    return format_dt(dt, "%a, %d %b")
+
+
+def format_month(dt: datetime | None) -> str:
+    return format_dt(dt, "%b")
+
+
+def format_day_number(dt: datetime | None) -> str:
+    return format_dt(dt, "%d")
+
+
 def format_dt_input(dt: datetime | None) -> str:
     """Format a datetime for an HTML datetime-local input value."""
     localized = to_app_tz(dt)
     if localized is None:
         return ""
     return localized.strftime("%Y-%m-%dT%H:%M")
+
+
+def format_duration(minutes: int | None) -> str:
+    if minutes is None:
+        return "—"
+    minutes = int(minutes)
+    hours, mins = divmod(max(0, minutes), 60)
+    if hours and mins:
+        return f"{hours}h {mins}m"
+    if hours:
+        return f"{hours}h"
+    return f"{mins}m"

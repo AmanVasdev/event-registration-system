@@ -1,0 +1,165 @@
+{# Reusable presentation helpers. Keeping markup here keeps the page
+   templates focused on data and makes the whole site look consistent. #}
+
+{% macro icon(name, size=18, cls="") -%}
+<svg class="icon {{ cls }}" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24"
+     fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true" focusable="false">
+  {%- if name == "grid" -%}
+  <rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/>
+  <rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/>
+  {%- elif name == "calendar" -%}
+  <rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>
+  {%- elif name == "clock" -%}
+  <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+  {%- elif name == "users" -%}
+  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+  <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
+  {%- elif name == "user-plus" -%}
+  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+  <path d="M19 8v6M22 11h-6"/>
+  {%- elif name == "ticket" -%}
+  <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/>
+  <path d="M13 5v2M13 17v2M13 11v2"/>
+  {%- elif name == "bell" -%}
+  <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>
+  {%- elif name == "plus" -%}
+  <path d="M12 5v14M5 12h14"/>
+  {%- elif name == "search" -%}
+  <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>
+  {%- elif name == "arrow-right" -%}
+  <path d="M5 12h14M13 6l6 6-6 6"/>
+  {%- elif name == "arrow-up-right" -%}
+  <path d="M7 17 17 7M8 7h9v9"/>
+  {%- elif name == "check" -%}
+  <path d="M20 6 9 17l-5-5"/>
+  {%- elif name == "x" -%}
+  <path d="M18 6 6 18M6 6l12 12"/>
+  {%- elif name == "upload" -%}
+  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v13"/>
+  {%- elif name == "download" -%}
+  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V2"/>
+  {%- elif name == "edit" -%}
+  <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>
+  {%- elif name == "archive" -%}
+  <rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>
+  {%- elif name == "restore" -%}
+  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+  {%- elif name == "logout" -%}
+  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>
+  {%- elif name == "home" -%}
+  <path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>
+  {%- elif name == "pin" -%}
+  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+  {%- elif name == "mail" -%}
+  <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 7 9 6 9-6"/>
+  {%- elif name == "menu" -%}
+  <path d="M4 6h16M4 12h16M4 18h16"/>
+  {%- elif name == "chevron-right" -%}
+  <path d="m9 6 6 6-6 6"/>
+  {%- elif name == "sparkles" -%}
+  <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/>
+  <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>
+  {%- elif name == "shield" -%}
+  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>
+  {%- elif name == "zap" -%}
+  <path d="M13 2 3 14h7l-1 8 10-12h-7z"/>
+  {%- elif name == "alert" -%}
+  <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+  <path d="M12 9v4M12 17h.01"/>
+  {%- elif name == "list" -%}
+  <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+  {%- elif name == "external" -%}
+  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/>
+  {%- elif name == "eye" -%}
+  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+  {%- elif name == "eye-off" -%}
+  <path d="M9.9 4.2A10.9 10.9 0 0 1 12 4c6.5 0 10 7 10 7a18 18 0 0 1-3 4M6.6 6.6A18 18 0 0 0 2 11s3.5 7 10 7a11 11 0 0 0 5.4-1.4"/>
+  <path d="M2 2l20 20M9.9 9.9a3 3 0 0 0 4.2 4.2"/>
+  {%- elif name == "filter" -%}
+  <path d="M3 5h18l-7 8v5l-4 2v-7z"/>
+  {%- else -%}
+  <circle cx="12" cy="12" r="9"/>
+  {%- endif -%}
+</svg>
+{%- endmacro %}
+
+{% macro status_pill(status) -%}
+<span class="status-pill status-{{ status }}">{{ status | replace("_", " ") | title }}</span>
+{%- endmacro %}
+
+{% macro flash_messages(messages) -%}
+{% if messages %}
+<div class="flash-stack" role="status" aria-live="polite">
+  {% for category, message in messages %}
+  <div class="alert alert-{{ category }} alert-dismissible fade show mb-2" role="alert">
+    <div class="d-flex align-items-start gap-2">
+      <span class="flash-dot"></span>
+      <div class="flex-grow-1">{{ message }}</div>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro event_card(event, stats, featured=False) -%}
+{% set ns = namespace(capacity=0, occupied=0) %}
+{% for item in stats %}
+  {% set ns.capacity = ns.capacity + item.session.capacity %}
+  {% set ns.occupied = ns.occupied + item.occupied %}
+{% endfor %}
+{% set remaining = ns.capacity - ns.occupied %}
+{% set is_full = ns.capacity > 0 and ns.occupied >= ns.capacity %}
+<a class="event-card{{ ' is-featured' if featured else '' }}"
+   href="{{ url_for('public.public_event_detail', event_id=event.id) }}">
+  <div class="event-media">
+    <img src="{{ event_cover(event) }}" alt="{{ event.title }} cover" loading="lazy"
+         referrerpolicy="no-referrer" onload="this.classList.add('is-loaded')"
+         onerror="this.style.display='none'">
+    <div class="event-date">
+      <span class="month">{{ event.start_date | format_month }}</span>
+      <span class="day">{{ event.start_date | format_day_number }}</span>
+    </div>
+    <span class="event-cat">{{ event.category }}</span>
+  </div>
+  <div class="event-body">
+    <h3>{{ event.title }}</h3>
+    <div class="event-meta">
+      <span>{{ icon("pin", 14) }} {{ event.venue }}</span>
+      <span>{{ icon("calendar", 14) }} {{ stats | length }} session{{ "" if stats | length == 1 else "s" }}</span>
+    </div>
+    <p class="event-desc">{{ event.description or "Details for this event will be published shortly." }}</p>
+    <div class="event-foot">
+      {% if is_full %}
+      <span class="capacity-note is-full">At capacity</span>
+      {% else %}
+      <span class="capacity-note is-open">{{ remaining }} seat{{ "" if remaining == 1 else "s" }} left</span>
+      {% endif %}
+      <span class="event-arrow">{{ icon("arrow-up-right", 16) }}</span>
+    </div>
+  </div>
+</a>
+{%- endmacro %}
+
+{% macro session_row(item, detail_url) -%}
+{% set s = item.session %}
+<div class="session-row">
+  <div class="session-time">
+    <div class="t">{{ s.start_time | format_time }}</div>
+    <div class="d">{{ s.start_time | format_date_short }}</div>
+  </div>
+  <div class="session-info">
+    <h4>{{ s.title }}</h4>
+    <p>{{ s.location }} &middot; {{ item.duration_minutes }} min</p>
+  </div>
+  <div class="session-seats">
+    {% if item.is_full %}
+    <span class="status-pill status-expired">Full</span>
+    {% else %}
+    <span class="status-pill status-checked_in">{{ item.remaining }} open</span>
+    {% endif %}
+  </div>
+</div>
+{%- endmacro %}

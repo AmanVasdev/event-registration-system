@@ -1,89 +1,90 @@
 {% extends "base.html" %}
-{% block title %}Staff Dashboard | Event Registration System{% endblock %}
+{% from "_macros.html" import icon %}
+{% block title %}Check-in dashboard | Gather{% endblock %}
+{% block page_name %}Dashboard{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+{% set k = data.kpis %}
+<div class="page-head">
     <div>
-        <h2 class="mb-0">Check-in Staff Dashboard</h2>
-        <p class="text-muted small mb-0">Overview of sessions assigned to you and today's door activity.</p>
+        <div class="eyebrow">Check-in staff</div>
+        <h1 class="page-title">Welcome, {{ current_user.name.split(' ')[0] }}.</h1>
+        <p class="page-sub">An overview of the sessions assigned to you and today's door activity.</p>
     </div>
-    <div class="d-flex gap-2">
-        <a href="{{ url_for('sessions.list_sessions') }}" class="btn btn-primary btn-sm">My Assigned Sessions</a>
-        <a href="{{ url_for('registrations.list_registrations') }}" class="btn btn-outline-primary btn-sm">Registrations</a>
+    <div class="page-actions">
+        <a href="{{ url_for('sessions.list_sessions') }}" class="btn btn-primary">{{ icon("clock", 15) }} My sessions</a>
+        <a href="{{ url_for('registrations.list_registrations') }}" class="btn btn-outline-secondary">Registrations</a>
     </div>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-sm-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted small">Assigned Sessions</div>
-                <div class="display-6 fw-bold mt-1">{{ data.kpis.total_sessions }}</div>
-            </div>
-        </div>
+<div class="kpi-grid">
+    <div class="kpi-card accent">
+        <div class="kpi-label">Assigned sessions</div>
+        <div class="kpi-value">{{ k.total_sessions }}</div>
+        <div class="kpi-meta">{{ icon("clock", 13) }} across your events</div>
+        <span class="kpi-icon">{{ icon("clock", 17) }}</span>
     </div>
-    <div class="col-sm-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted small">Sessions Today</div>
-                <div class="display-6 fw-bold text-primary mt-1">{{ data.kpis.sessions_today }}</div>
-            </div>
-        </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Sessions today</div>
+        <div class="kpi-value">{{ k.sessions_today }}</div>
+        <div class="kpi-meta">{{ icon("calendar", 13) }} on your schedule</div>
+        <span class="kpi-icon">{{ icon("calendar", 17) }}</span>
     </div>
-    <div class="col-sm-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted small">Check-ins Today</div>
-                <div class="display-6 fw-bold text-success mt-1">{{ data.kpis.checkins_today }}</div>
-            </div>
-        </div>
+    <div class="kpi-card success">
+        <div class="kpi-label">Checked in today</div>
+        <div class="kpi-value">{{ k.checkins_today }}</div>
+        <div class="kpi-meta">{{ icon("check", 13) }} attendees welcomed</div>
+        <span class="kpi-icon">{{ icon("check", 17) }}</span>
     </div>
-    <div class="col-sm-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted small">Assigned Full Sessions</div>
-                <div class="display-6 fw-bold text-danger mt-1">{{ data.kpis.sessions_at_capacity }}</div>
-            </div>
-        </div>
+    <div class="kpi-card danger">
+        <div class="kpi-label">Full sessions</div>
+        <div class="kpi-value">{{ k.sessions_at_capacity }}</div>
+        <div class="kpi-meta">{{ icon("alert", 13) }} no seats left</div>
+        <span class="kpi-icon">{{ icon("alert", 17) }}</span>
     </div>
 </div>
 
 {% if data.session_stats %}
-<div class="row g-4 mb-4">
-    <div class="col-lg-5">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3">
-                <h6 class="mb-0">Assigned Registrations by Status</h6>
+<div class="dash-grid">
+    <div class="card chart-card">
+        <div class="card-header"><h6 class="mb-0">Assigned registrations by status</h6></div>
+        <div class="card-body">
+            {% if k.total_registrations > 0 %}
+            <div class="chart-box short"><canvas id="staffStatusChart"></canvas></div>
+            <div class="d-flex flex-wrap gap-3 justify-content-center mt-3">
+                {% for label in data.charts.status.labels %}
+                <span class="small text-muted d-inline-flex align-items-center gap-1">
+                    <span class="status-pill status-{{ label | lower | replace(' ', '_') }}">{{ label }}</span>
+                    {{ data.charts.status["values"][loop.index0] }}
+                </span>
+                {% endfor %}
             </div>
-            <div class="card-body">
-                {% if data.kpis.total_registrations > 0 %}
-                <canvas id="staffStatusChart" height="230"></canvas>
-                {% else %}
-                <p class="text-muted text-center my-5">No registrations in your assigned sessions yet.</p>
-                {% endif %}
-            </div>
+            {% else %}
+            <p class="text-muted text-center my-5 mb-0">No registrations in your assigned sessions yet.</p>
+            {% endif %}
         </div>
     </div>
-    <div class="col-lg-7">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white py-3">
-                <h6 class="mb-0">My Check-ins Over Last 14 Days</h6>
-            </div>
-            <div class="card-body">
-                <canvas id="staffCheckinsChart" height="230"></canvas>
-            </div>
+
+    <div class="card chart-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">My check-ins over the last 14 days</h6>
+            <span class="badge bg-light">{{ data.charts.checkins_14d["values"] | sum }} total</span>
+        </div>
+        <div class="card-body">
+            <div class="chart-box short"><canvas id="staffCheckinsChart"></canvas></div>
         </div>
     </div>
 </div>
 
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3">
-        <h6 class="mb-0">Your Assigned Sessions</h6>
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Your assigned sessions</h6>
+        <span class="badge bg-light">{{ data.session_stats | length }}</span>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+                <thead>
                     <tr>
                         <th>Session</th>
                         <th>Event</th>
@@ -96,17 +97,17 @@
                     {% for item in data.session_stats %}
                     {% set s = item.session %}
                     <tr>
-                        <td class="fw-medium">{{ s.title }}</td>
+                        <td class="fw-semibold">{{ s.title }}</td>
                         <td>{{ s.event.title }}</td>
                         <td class="small text-muted">{{ s.start_time | format_dt }}</td>
                         <td>
-                            <span class="badge {{ 'bg-danger' if item.is_full else 'bg-primary' }}">
+                            <span class="status-pill {{ 'status-expired' if item.is_full else 'status-confirmed' }}">
                                 {{ item.occupied }}/{{ s.capacity }}
                             </span>
                         </td>
                         <td class="text-end">
-                            <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}" class="btn btn-sm btn-outline-primary">
-                                Open Check-in
+                            <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}" class="btn btn-sm btn-outline-secondary">
+                                Open check-in
                             </a>
                         </td>
                     </tr>
@@ -117,8 +118,11 @@
     </div>
 </div>
 {% else %}
-<div class="card border-0 shadow-sm p-4 text-center">
-    <p class="text-muted mb-0">You have no sessions assigned yet. Once an organizer assigns you to a session, it will appear here.</p>
+<div class="empty-state">
+    <div class="icon">{{ icon("calendar", 34) }}</div>
+    <h3>You have no sessions assigned yet.</h3>
+    <p>Once an organizer assigns you to a session, it will appear here with its live attendee list.</p>
+    <a class="btn btn-outline-secondary" href="{{ url_for('public.public_events') }}">Browse public events</a>
 </div>
 {% endif %}
 {% endblock %}
@@ -127,20 +131,21 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
 const staffCharts = {{ data.charts | tojson }};
+const staffPalette = ["#c94b2b", "#2f5d7c", "#2f6b4f", "#9a6418", "#b13b3b", "#8f8b81"];
+const staffTick = { color: "#6f6c64", font: { size: 11, family: "Manrope" } };
+
 const sStatusCanvas = document.getElementById("staffStatusChart");
 if (sStatusCanvas) {
     new Chart(sStatusCanvas, {
         type: "doughnut",
         data: {
             labels: staffCharts.status.labels,
-            datasets: [{
-                data: staffCharts.status.values,
-                backgroundColor: ["#ffc107", "#0dcaf0", "#198754", "#6c757d", "#dc3545"]
-            }]
+            datasets: [{ data: staffCharts.status.values, backgroundColor: staffPalette, borderWidth: 0 }]
         },
-        options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+        options: { responsive: true, maintainAspectRatio: false, cutout: "68%", plugins: { legend: { display: false } } }
     });
 }
+
 const sCheckinsCanvas = document.getElementById("staffCheckinsChart");
 if (sCheckinsCanvas) {
     new Chart(sCheckinsCanvas, {
@@ -148,15 +153,19 @@ if (sCheckinsCanvas) {
         data: {
             labels: staffCharts.checkins_14d.labels,
             datasets: [{
-                label: "Check-ins",
-                data: staffCharts.checkins_14d.values,
-                borderColor: "#198754",
-                backgroundColor: "rgba(25, 135, 84, 0.15)",
-                fill: true,
-                tension: 0.25
+                label: "Check-ins", data: staffCharts.checkins_14d.values,
+                borderColor: "#2f6b4f", backgroundColor: "rgba(47, 107, 79, 0.12)",
+                fill: true, tension: 0.32, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4
             }]
         },
-        options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: staffTick },
+                y: { beginAtZero: true, grid: { color: "rgba(25, 25, 23, 0.08)" }, ticks: { ...staffTick, precision: 0 } }
+            }
+        }
     });
 }
 </script>

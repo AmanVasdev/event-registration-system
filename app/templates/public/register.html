@@ -1,71 +1,146 @@
 {% extends "base.html" %}
-{% block title %}Register: {{ session_obj.title }} | Event Registration System{% endblock %}
+{% from "_macros.html" import icon, status_pill %}
+{% block title %}Reserve a seat: {{ session_obj.title }} | Gather{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-lg-7">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <div class="mb-3">
-                    <span class="badge bg-light text-dark border mb-2">{{ session_obj.event.title }}</span>
-                    <h2 class="mb-1">{{ session_obj.title }}</h2>
-                    <p class="text-muted small mb-0">
-                        {{ session_obj.location }} &middot;
-                        {{ session_obj.start_time | format_dt }} &mdash; {{ session_obj.end_time | format_dt }}
-                    </p>
-                </div>
+<section class="event-hero">
+    <div class="container">
+        <nav class="small text-muted mb-3" aria-label="Breadcrumb">
+            <a href="{{ url_for('public.public_events') }}">Events</a>
+            {{ icon("chevron-right", 12) }}
+            <a href="{{ url_for('public.public_event_detail', event_id=session_obj.event.id) }}">{{ session_obj.event.title }}</a>
+            {{ icon("chevron-right", 12) }}
+            <span>{{ session_obj.title }}</span>
+        </nav>
+
+        <div class="register-shell">
+            <div class="surface register-form-card reveal">
+                <span class="badge bg-light mb-2">{{ session_obj.event.title }}</span>
+                <h1 style="font-family: var(--font-display); font-weight: 400; font-size: clamp(2rem, 4vw, 3rem); line-height: 1;">
+                    {{ session_obj.title }}
+                </h1>
+                <p class="text-muted mb-4">
+                    {{ icon("pin", 14) }} {{ session_obj.location }} &nbsp;&middot;&nbsp;
+                    {{ session_obj.start_time | format_dt }} &mdash; {{ session_obj.end_time | format_dt }}
+                </p>
 
                 {% if session_obj.description %}
-                <p class="text-secondary">{{ session_obj.description }}</p>
+                <p style="color: var(--muted);">{{ session_obj.description }}</p>
                 {% endif %}
 
-                <div class="alert {{ 'alert-danger' if remaining == 0 else 'alert-info' }} d-flex justify-content-between align-items-center">
-                    <span>
-                        {% if remaining == 0 %}
-                        This session is currently full ({{ occupied }} / {{ session_obj.capacity }} seats).
-                        {% else %}
-                        <strong>{{ remaining }}</strong> of {{ session_obj.capacity }} seats available.
-                        Reservations hold for {{ hold_minutes }} minutes.
-                        {% endif %}
+                <div class="seat-meter">
+                    <span class="seat-count">{{ occupied }} / {{ session_obj.capacity }}</span>
+                    <div class="progress">
+                        {% set pct = ((occupied / session_obj.capacity) * 100) | round | int if session_obj.capacity else 0 %}
+                        <div class="progress-bar {{ 'bg-danger' if remaining == 0 else 'bg-primary' }}"
+                             style="width: {{ [pct, 100] | min }}%"></div>
+                    </div>
+                    <span class="seat-count {{ 'text-danger' if remaining == 0 else 'text-success' }}">
+                        {{ remaining }} open
                     </span>
                 </div>
 
                 {% if created_registration %}
-                <div class="card bg-success-subtle border-success mb-3">
-                    <div class="card-body">
-                        <h5 class="card-title text-success">Reservation Confirmed in Queue</h5>
-                        <p class="mb-1"><strong>Attendee:</strong> {{ created_registration.attendee_name }} ({{ created_registration.attendee_email }})</p>
-                        <p class="mb-1"><strong>Status:</strong> <span class="badge bg-warning text-dark">Reserved</span></p>
-                        <p class="mb-0 small text-muted">Hold expires at {{ created_registration.expires_at | format_dt }}.</p>
-                    </div>
+                <div class="success-panel mb-4">
+                    <h4>{{ icon("check", 18) }} Seat reserved!</h4>
+                    <p class="mb-2">
+                        We are holding a seat for <strong>{{ created_registration.attendee_name }}</strong>
+                        ({{ created_registration.attendee_email }}).
+                    </p>
+                    <p class="mb-0 small">
+                        Status {{ status_pill(created_registration.status) }}
+                        &middot; confirm before
+                        <strong>{{ created_registration.expires_at | format_dt }}</strong>.
+                    </p>
                 </div>
                 {% endif %}
 
-                {% if remaining > 0 %}
-                <form method="POST">
+                {% if remaining > 0 and not created_registration %}
+                <form method="POST" data-submit-once>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                     <div class="mb-3">
-                        <label for="attendee_name" class="form-label">Full Name *</label>
-                        <input type="text" id="attendee_name" name="attendee_name" class="form-control" maxlength="120"
-                            value="{{ '' if created_registration else request.form.get('attendee_name', '') }}" required>
+                        <label for="attendee_name" class="form-label">Full name *</label>
+                        <input type="text" id="attendee_name" name="attendee_name" class="form-control"
+                               maxlength="120" value="{{ request.form.get('attendee_name', '') }}"
+                               placeholder="Your name" required>
                     </div>
 
                     <div class="mb-3">
-                        <label for="attendee_email" class="form-label">Email Address *</label>
-                        <input type="email" id="attendee_email" name="attendee_email" class="form-control" maxlength="255"
-                            value="{{ '' if created_registration else request.form.get('attendee_email', '') }}" required>
+                        <label for="attendee_email" class="form-label">Email address *</label>
+                        <input type="email" id="attendee_email" name="attendee_email" class="form-control"
+                               maxlength="255" value="{{ request.form.get('attendee_email', '') }}"
+                               placeholder="you@example.com" required>
+                        <div class="form-text">We use this only to identify your reservation.</div>
                     </div>
 
-                    <button type="submit" class="btn btn-primary w-100">Reserve Seat</button>
+                    <button type="submit" class="btn btn-primary btn-lg w-100">
+                        Reserve my seat
+                    </button>
+                    <p class="text-muted small text-center mt-3 mb-0">
+                        Your seat is held for {{ hold_minutes }} minutes. If it is not confirmed by staff in time, the seat returns to the pool automatically.
+                    </p>
                 </form>
+                {% elif remaining == 0 and not created_registration %}
+                <div class="empty-state" style="padding: 2rem 1rem;">
+                    <div class="icon">{{ icon("alert", 30) }}</div>
+                    <h3>This session is full</h3>
+                    <p>All {{ session_obj.capacity }} seats are currently taken. Check the other sessions for this event.</p>
+                    <a class="btn btn-outline-secondary" href="{{ url_for('public.public_event_detail', event_id=session_obj.event.id) }}">
+                        See other sessions
+                    </a>
+                </div>
                 {% endif %}
 
-                <a href="{{ url_for('public.public_events') }}" class="btn btn-outline-secondary w-100 mt-3">
-                    Back to All Events
+                <a href="{{ url_for('public.public_event_detail', event_id=session_obj.event.id) }}" class="btn btn-ghost w-100 mt-3">
+                    {{ icon("arrow-right", 14, "rotate-180") }} Back to {{ session_obj.event.title }}
                 </a>
             </div>
+
+            <aside class="detail-sticky reveal">
+                <div class="surface p-4">
+                    <h2 class="mb-3" style="font-size: 1.1rem;">What happens next</h2>
+                    <div class="timeline">
+                        <div class="timeline-item is-current">
+                            <div class="what">You reserve a seat</div>
+                            <div class="who">Instant, while seats remain</div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="what">Staff confirm your place</div>
+                            <div class="who">Within {{ hold_minutes }} minutes</div>
+                        </div>
+                        <div class="timeline-item">
+                            <div class="what">You check in at the door</div>
+                            <div class="who">Your name is already on the list</div>
+                        </div>
+                    </div>
+                    <hr class="my-4">
+                    <div class="detail-meta">
+                        <div class="detail-meta-row">
+                            <span class="icon-wrap">{{ icon("calendar", 16) }}</span>
+                            <div>
+                                <div class="label">Session</div>
+                                <div class="value">{{ session_obj.start_time | format_date }}</div>
+                            </div>
+                        </div>
+                        <div class="detail-meta-row">
+                            <span class="icon-wrap">{{ icon("clock", 16) }}</span>
+                            <div>
+                                <div class="label">Time</div>
+                                <div class="value">{{ session_obj.start_time | format_time }} &ndash; {{ session_obj.end_time | format_time }}</div>
+                            </div>
+                        </div>
+                        <div class="detail-meta-row">
+                            <span class="icon-wrap">{{ icon("pin", 16) }}</span>
+                            <div>
+                                <div class="label">Location</div>
+                                <div class="value">{{ session_obj.location }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
         </div>
     </div>
-</div>
+</section>
 {% endblock %}

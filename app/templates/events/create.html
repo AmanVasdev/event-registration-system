@@ -1,57 +1,99 @@
 {% extends "base.html" %}
-{% block title %}Create Event | Event Registration System{% endblock %}
+{% from "_macros.html" import icon %}
+{% block title %}Create event | Gather{% endblock %}
+{% block page_name %}New event{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <h2 class="mb-4">Create New Event</h2>
+<div class="page-head">
+    <div>
+        <div class="eyebrow">Organize</div>
+        <h1 class="page-title">Create an event</h1>
+        <p class="page-sub">Give the event a clear name, a venue and dates. You can add sessions right after.</p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('events.list_events') }}" class="btn btn-outline-secondary">Back to events</a>
+    </div>
+</div>
 
-                <form method="POST">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<form method="POST" data-submit-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="surface p-4">
+                <div class="mb-3">
+                    <label for="title" class="form-label">Event title *</label>
+                    <input type="text" id="title" name="title" class="form-control" maxlength="200"
+                           value="{{ request.form.get('title', '') }}" placeholder="e.g. Annual Product Conference" required>
+                </div>
 
-                    <div class="mb-3">
-                        <label for="title" class="form-label">Event Title *</label>
-                        <input type="text" id="title" name="title" class="form-control" maxlength="200"
-                            value="{{ request.form.get('title', '') }}" required>
-                    </div>
+                <div class="mb-3">
+                    <label for="description" class="form-label">Description</label>
+                    <textarea id="description" name="description" class="form-control" rows="5"
+                              placeholder="What is this event about? Who should come?">{{ request.form.get('description', '') }}</textarea>
+                    <div class="form-text">Shown on the public event page.</div>
+                </div>
 
-                    <div class="mb-3">
-                        <label for="description" class="form-label">Description</label>
-                        <textarea id="description" name="description" class="form-control" rows="4">{{ request.form.get('description', '') }}</textarea>
-                    </div>
-
-                    <div class="mb-3">
+                <div class="row">
+                    <div class="col-md-7 mb-3">
                         <label for="venue" class="form-label">Venue *</label>
                         <input type="text" id="venue" name="venue" class="form-control" maxlength="255"
-                            value="{{ request.form.get('venue', '') }}" required>
+                               value="{{ request.form.get('venue', '') }}" placeholder="Building, hall or address" required>
                     </div>
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="start_date" class="form-label">Start Date and Time *</label>
-                            <input type="datetime-local" id="start_date" name="start_date" class="form-control"
-                                value="{{ request.form.get('start_date', '') }}" required>
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label for="end_date" class="form-label">End Date and Time *</label>
-                            <input type="datetime-local" id="end_date" name="end_date" class="form-control"
-                                value="{{ request.form.get('end_date', '') }}" required>
-                        </div>
+                    <div class="col-md-5 mb-3">
+                        <label for="category" class="form-label">Category *</label>
+                        <select id="category" name="category" class="form-select">
+                            {% for c in categories %}
+                            <option value="{{ c }}" {{ "selected" if request.form.get('category', default_category) == c else "" }}>{{ c }}</option>
+                            {% endfor %}
+                        </select>
                     </div>
+                </div>
 
-                    <button type="submit" class="btn btn-primary w-100">
-                        Create Event
-                    </button>
-                </form>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="start_date" class="form-label">Starts *</label>
+                        <input type="datetime-local" id="start_date" name="start_date" class="form-control"
+                               value="{{ request.form.get('start_date', '') }}" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="end_date" class="form-label">Ends *</label>
+                        <input type="datetime-local" id="end_date" name="end_date" class="form-control"
+                               value="{{ request.form.get('end_date', '') }}" required>
+                    </div>
+                </div>
+                <div class="form-text mb-0">The end must be after the start. Sessions must fall inside these dates.</div>
+            </div>
+        </div>
 
-                <a href="{{ url_for('events.list_events') }}" class="btn btn-outline-secondary w-100 mt-3">
-                    Back to Events
-                </a>
+        <div class="col-lg-4">
+            <div class="surface p-4 mb-4">
+                <h2 class="mb-2" style="font-size: 1.05rem;">Cover image</h2>
+                <p class="text-muted small">Optional. Paste an https image URL, or leave it empty for a category photograph.</p>
+                <label for="cover_image_url" class="form-label">Image URL</label>
+                <input type="url" id="cover_image_url" name="cover_image_url" class="form-control"
+                       maxlength="500" value="{{ request.form.get('cover_image_url', '') }}"
+                       placeholder="https://images.example.com/cover.jpg">
+            </div>
+
+            <div class="surface p-4">
+                <h2 class="mb-2" style="font-size: 1.05rem;">Next steps</h2>
+                <div class="timeline">
+                    <div class="timeline-item is-current">
+                        <div class="what">Create the event</div>
+                        <div class="who">Name, venue and dates</div>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="what">Add sessions</div>
+                        <div class="who">Rooms, times and seat capacity</div>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="what">Assign check-in staff</div>
+                        <div class="who">So the door runs smoothly</div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 mt-4">Create event</button>
             </div>
         </div>
     </div>
-</div>
+</form>
 {% endblock %}
