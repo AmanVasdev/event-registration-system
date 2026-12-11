@@ -3,59 +3,188 @@
 ## Links
 
 - **GitHub repository:** https://github.com/AmanVasdev/event-registration-system
-- **Live application:** <set your deployed Render URL before final submission>
+- **Live application:** `<set your deployed Render URL before final submission>`
+
+## Project overview
+
+Gather is a Flask/PostgreSQL event registration and management system. Organizers publish events and
+sessions with real seat capacities, check-in staff manage the door for the sessions they are assigned
+to, and attendees reserve seats from a public event site. The application is server-rendered, so
+authentication, CSRF, role checks, search, filtering and pagination all happen on the server.
+
+The public site is a Luma-inspired editorial interface: warm off-white surfaces, charcoal type, event
+photography, rounded cards and restrained motion. The organizer and staff portal uses the same visual
+language with a sidebar, KPI cards and Chart.js analytics.
+
+## Features
+
+- Email/password sign-in with organizer and check-in staff roles.
+- Server-side role and session-assignment checks.
+- Event create, edit, archive and restore.
+- Session create, edit, view and delete with event-window and capacity validation.
+- Registration lifecycle: `Reserved -> Confirmed -> Checked In`, cancellation, automatic expiry.
+- Overbooking prevention with `SELECT ... FOR UPDATE` on the session row.
+- Staff assignment and a staff-only assigned-session list.
+- Server-side registration search, filters, sorting and pagination.
+- CSV bulk import with a per-row created/duplicate/rejected report.
+- Formula-safe check-in CSV export.
+- Organizer and staff dashboards with KPIs and Chart.js charts.
+- Append-only registration history protected by ORM listeners and PostgreSQL triggers.
+- Capacity alerts with a navigation badge, dismissal and reappearance.
+- Public event calendar, event detail pages, `.ics` download and self-service reservation.
+- Responsive layout, reduced-motion support and progressive-enhancement JavaScript.
+
+## Technology stack
+
+| Layer | What was used | Why |
+|---|---|---|
+| Frontend | Jinja2, Bootstrap 5 (CDN), custom CSS design system, Chart.js (CDN) | Server-rendered pages with no separate build pipeline; Bootstrap handles grid and form controls, the custom CSS provides the editorial look |
+| Backend | Python 3.12, Flask 3.1, Flask-Login, Flask-WTF, Gunicorn | Application-factory structure with a service layer and server-side RBAC |
+| Database | PostgreSQL (Neon), SQLAlchemy 2.1, Flask-Migrate/Alembic | Relational constraints, partial unique indexes and row locking |
+| Hosting | Render web service + Neon PostgreSQL | Free-tier managed hosting for the app and database |
+
+## Local setup
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements-dev.txt
+```
+
+Create `.env` in the project root (never commit it):
+
+```env
+DATABASE_URL=postgresql://user:password@host:5432/dbname
+SECRET_KEY=replace-with-a-long-random-value
+RESERVATION_HOLD_MINUTES=15
+APP_TIMEZONE=UTC
+SESSION_COOKIE_SECURE=false
+```
+
+Apply the schema and create the first organizer:
+
+```bash
+flask --app run.py db upgrade
+python create_admin.py
+flask --app run.py run
+```
+
+Open `http://127.0.0.1:5000/`.
+
+## Environment configuration
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes | PostgreSQL connection string. `postgres://` and `postgresql://` are rewritten to `postgresql+psycopg://` |
+| `SECRET_KEY` | Yes | Flask session and CSRF signing key |
+| `RESERVATION_HOLD_MINUTES` | No (default `15`) | Holding window before a reservation expires |
+| `APP_TIMEZONE` | No (default `UTC`) | Timezone for dashboard day boundaries |
+| `SESSION_COOKIE_SECURE` | No | Defaults to on when `RENDER` is set |
+| `REMEMBER_COOKIE_SECURE` | No | Defaults to on when `RENDER` is set |
+| `TRUST_PROXY` | No | Defaults to on when `RENDER` is set |
+| `LOG_LEVEL` | No (default `INFO`) | Application log level |
+
+## Database and migrations
+
+The current Alembic head is `9b1f3c7a2d4e`. The migrations are additive and preserve existing data:
+
+- `7e6dec005b18` — initial schema.
+- `4f67867e06df` — registration lifecycle timestamps and the partial unique index for active
+  registrations.
+- `9b1f3c7a2d4e` — event category/cover fields, event date check constraint, query indexes and
+  append-only audit triggers.
+
+```bash
+flask --app run.py db upgrade
+flask --app run.py db current
+```
+
+Do not run `db downgrade base` against production. It is only for a scratch database.
+
+## Tests
+
+```bash
+.venv\Scripts\python.exe -m pytest -q
+```
+
+The suite uses a temporary SQLite database per test, enables foreign keys, and never touches
+production data. The final run was **35 passed**.
+
+## Deployment on Render + Neon
+
+1. Create a Neon PostgreSQL database and copy the connection string.
+2. Create a Render Web Service from this repository.
+3. Set the environment variables listed above. At minimum: `DATABASE_URL`, `SECRET_KEY`,
+   `RESERVATION_HOLD_MINUTES`, `APP_TIMEZONE`.
+4. Build command: `pip install -r requirements.txt`.
+5. Start command: `gunicorn run:app` (the `Procfile` already contains this).
+6. Apply the migration once against the production database:
+   `flask --app run.py db upgrade`.
+7. Check `/health` and `/health/db`, then sign in and open the dashboard.
+8. Seed demo data and record the demo credentials below.
+
+Render free instances sleep when idle, so the first request after inactivity can take up to about a
+minute. That is expected, not a broken deployment.
 
 ## Notes for the reviewer
 
-- Hosted on Render free tier with Neon serverless PostgreSQL (`SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True}` handles idle DB wakeups). Render free instances sleep when idle, so the first request after inactivity can take up to ~60 seconds.
-- Production startup uses Gunicorn (`gunicorn run:app`, also configured in `Procfile`).
-- Reservations in `reserved` status automatically expire after `RESERVATION_HOLD_MINUTES` (default `15`) on capacity-sensitive reads/writes, or via `flask expire-reservations`.
-- Existing database accounts and events in Neon were preserved across all migrations (`7e6dec005b18` -> `4f67867e06df`).
+- Production startup uses Gunicorn (`gunicorn run:app`, also in `Procfile`).
+- Reservations in `reserved` status expire after `RESERVATION_HOLD_MINUTES` (default `15`) on
+  capacity-sensitive reads/writes, or via `flask expire-reservations`.
+- The migrations are additive and designed to preserve existing Neon accounts and events. Apply
+  `flask --app run.py db upgrade` before testing the live site.
+- The public homepage is `/`; signed-in users are redirected to `/dashboard`.
+- The login-500 investigation is documented in `docs/final-completion-report.md`. The code fixes the
+  dashboard query/template path and the database URL handling; the live environment still needs the
+  migration applied and a final login check.
 
 ## Demo credentials
 
-> Note: Existing Neon database users were created prior to this implementation pass. Record the exact demo credentials you seeded/configured on Render below before submitting, and never commit real production secrets to `.env`.
+> The live URL and real demo credentials were not available in the development environment. Fill
+> these in after deploying and seeding the production database. Never commit real production
+> secrets to `.env` or to this file.
 
 | Role | Email | Password |
 |------|-------|----------|
 | organizer | `<organizer demo email>` | `<organizer demo password>` |
 | staff | `<staff demo email>` | `<staff demo password>` |
 
-## Stack
-
-| Layer | What you used | Why |
-|-------|---------------|-----|
-| Frontend | Jinja2 templates, Bootstrap 5 (CDN), Chart.js (CDN) | Clean responsive UI with zero separate build pipeline and direct server-side CSRF/auth integration |
-| Backend | Python 3.12, Flask 3.1, Flask-Login, Flask-WTF, Gunicorn | Lightweight application-factory architecture with clean service layer and server-side RBAC |
-| Database | PostgreSQL (Neon), SQLAlchemy 2.1, Flask-Migrate / Alembic | Relational constraints, partial unique indexes, and `SELECT ... FOR UPDATE` row locking |
-| Hosting | Render (web service) + Neon (PostgreSQL) | Free-tier managed hosting for both Gunicorn app and PostgreSQL |
-
 ## Goal checklist
 
 | # | Goal | Status | Notes |
-|---|------|--------|-------|
+|---|---|---|---|
 | 1 | Accounts and roles | Done | Organizer and staff roles enforced server-side via `@role_required` and session access checks |
-| 2 | Events | Done | Create, edit, list (active/archived), detail view, archive, and restore |
+| 2 | Events | Done | Create, edit, list (active/archived), detail view, archive and restore |
 | 3 | Sessions inside events | Done | Create, edit, view, delete (guarded if registrations exist), event date-bound and capacity validation |
-| 4 | Registration lifecycle | Done | Public & internal reservations, strict state machine (`reserved -> confirmed -> checked_in`, `cancelled`, `expired`), auto-expiry, `FOR UPDATE` overbooking prevention |
+| 4 | Registration lifecycle | Done | Public and internal reservations, strict state machine, auto-expiry, `FOR UPDATE` overbooking prevention |
 | 5 | Staff assignment | Done | Organizer assigns/removes staff per session; staff only sees and accesses assigned sessions |
-| 6 | Finding registrations | Done | Server-side search (name/email), filters (event/session/status), sorting, and pagination with total count |
-| 7 | CSV bulk import & export | Done | Organizer CSV import with per-row created/duplicate/rejected report and partial success; formula-safe check-in CSV export |
-| 8 | Dashboard | Done | Organizer & staff dashboards with KPIs (today's sessions, today's check-ins, weekly expiries, full sessions) and Chart.js charts (status, session-wise, 14-day check-ins) |
-| 9 | Audit history | Done | Append-only `RegistrationHistory` timeline recording creation, status transitions, actor, timestamp, and notes |
-| 10 | At-capacity alerts | Done | Alerts created at 100% capacity with navbar badge, organizer dismissal, automatic resolution when seats free up, and reappearance when full again |
+| 6 | Finding registrations | Done | Server-side search, filters, sorting and pagination with total count |
+| 7 | CSV bulk import and export | Done | Per-row created/duplicate/rejected report with partial success; formula-safe check-in export |
+| 8 | Dashboard | Done | Organizer and staff dashboards with KPIs and Chart.js charts |
+| 9 | Audit history | Done | Append-only timeline with creation, transitions, actor, timestamp and notes; ORM and database protections |
+| 10 | At-capacity alerts | Done | Alerts at 100% capacity, navigation badge, dismissal, resolution and reappearance |
 
-## How much time did you actually spend?
+## How much time was actually spent?
 
-Approximately 12 hours total across initial foundation (models, auth, event management, Render/Neon setup) and completing all remaining session, registration, CSV, dashboard, alert, test, and documentation milestones.
+Approximately 12 hours across the initial foundation (models, auth, event management, Render/Neon
+setup) and the remaining milestones: sessions and staff, registration lifecycle, CSV, dashboards,
+production hardening, the public discovery site and the visual redesign, tests and documentation.
 
 ## What would you do next, with another 12 hours?
 
-- Add a dedicated background cron job / Render Cron calling `flask expire-reservations` on a schedule alongside lazy expiry.
-- Add automated transactional email notifications (reservation confirmation links and expiry reminders) and a session waitlist.
-- Run a PostgreSQL-backed integration test suite in CI in addition to the fast SQLite suite to exercise `FOR UPDATE` locks directly against PostgreSQL.
+- Add a Render Cron job calling `flask expire-reservations` on a schedule alongside lazy expiry.
+- Add transactional email confirmations and expiry reminders, plus a session waitlist.
+- Run a PostgreSQL-backed integration suite in CI to exercise `FOR UPDATE` directly against
+  PostgreSQL, in addition to the fast SQLite suite.
+- Add `pg_trgm` GIN indexes for the text search if registration volume grows.
 
 ## What are you least happy with in this codebase, and why?
 
-- `app/routes/events.py` and `app/routes/organizer.py` from the initial commits still contain direct SQLAlchemy calls inside route handlers instead of going through a dedicated `event_service.py`, unlike the newer `sessions`, `registrations`, `csv`, and `dashboard` modules.
-- Timezone display relies on `APP_TIMEZONE` (defaulting to `UTC`) rather than per-user browser timezone detection, so organizers running events in a non-UTC timezone should set `APP_TIMEZONE` in environment variables (e.g., `Asia/Kolkata`).
+- The public discovery queries and the organizer event queries are split between
+  `discovery_service.py` and `event_service.py`; a future refactor could merge the read paths into
+  one query module.
+- Timezone display relies on `APP_TIMEZONE` (default `UTC`) rather than per-user browser timezone
+  detection, so organizers running events in a non-UTC timezone should set `APP_TIMEZONE`
+  (for example, `Asia/Kolkata`).
+- The test suite runs on SQLite for speed. The production row-locking behaviour is exercised by a
+  SQLite-only lock fallback in tests, not by a real PostgreSQL instance in CI.

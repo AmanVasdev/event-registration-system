@@ -27,12 +27,16 @@ Stores conferences/workshops managed by organizers.
 | `id` | Integer | Primary Key |
 | `title` | VARCHAR(200) | NOT NULL |
 | `description` | TEXT | Nullable |
+| `category` | VARCHAR(40) | NOT NULL, default `Conference`; validated against the allowed list in `event_service` |
+| `cover_image_url` | VARCHAR(500) | Nullable; must be an absolute `http(s)` URL |
 | `venue` | VARCHAR(255) | NOT NULL |
 | `start_date` | TIMESTAMP WITH TIME ZONE | NOT NULL |
 | `end_date` | TIMESTAMP WITH TIME ZONE | NOT NULL |
 | `is_archived` | BOOLEAN | NOT NULL, default `False` |
 | `created_by` | Integer | FK -> `users.id`, NOT NULL |
 | `created_at` | TIMESTAMP WITH TIME ZONE | NOT NULL |
+
+Category is used by the public discovery filters. `cover_image_url` lets an organizer attach photography to the public card without allowing `javascript:` or other unsafe schemes.
 
 ### 3. `sessions`
 
@@ -99,7 +103,10 @@ Append-only audit trail of registration creation, status transitions, and staff 
 | `note` | TEXT | Nullable |
 | `changed_at` | TIMESTAMP WITH TIME ZONE | NOT NULL |
 
-No update or delete routes exist for `registration_history`.
+History is append-only at two levels:
+
+- **Application level:** SQLAlchemy `before_flush` listeners raise `ImmutableHistoryError` if a loaded history row is updated or deleted.
+- **Database level:** PostgreSQL triggers `registration_history_no_update` and `registration_history_no_delete` (created in migration `9b1f3c7a2d4e`) reject `UPDATE`/`DELETE` on the table, so even a direct SQL client cannot rewrite the trail.
 
 ### 7. `capacity_alerts`
 
@@ -130,12 +137,17 @@ Partial unique index `unique_unresolved_capacity_alert` on `(session_id)` `WHERE
 
 ### Database-enforced
 - Primary keys and foreign keys across all 7 tables.
-- `CHECK` constraints on `users.role`, `sessions.capacity > 0`, `sessions.end_time > start_time`, and `registrations.status`.
+- `CHECK` constraints on `users.role`, `events.end_date > start_date`, `sessions.capacity > 0`, `sessions.end_time > start_time`, and `registrations.status`.
 - Unique constraints/indexes on `users.email`, `staff_assignments(user_id, session_id)`, active `registrations(session_id, attendee_email)`, and unresolved `capacity_alerts(session_id)`.
+- Performance indexes added in migration `9b1f3c7a2d4e`: `events(is_archived, start_date)`, `registrations(session_id, status)`, a partial `registrations(expires_at) WHERE status = 'reserved'`, and `registrations(checked_in_at)`.
+- Append-only triggers on `registration_history` (`registration_history_no_update`, `registration_history_no_delete`).
 - Row-level locking (`SELECT ... FOR UPDATE` on `sessions`) inside database transactions to prevent concurrent overbooking.
+
+`check_event_dates` is created with `NOT VALID` on PostgreSQL so an existing production database with historical rows can deploy safely; new and updated rows are still checked immediately.
 
 ### Application-level
 - Role-based authorization (`organizer` vs `staff`) and session-level staff assignment checks.
+- Event category must be one of the allowed values, and cover images must be absolute `http(s)` URLs.
 - Session start/end times bounded within parent event `start_date` and `end_date`, and blocking edits/registrations on archived events.
 - Registration status state-machine validation (`reserved -> confirmed -> checked_in`, `reserved/confirmed -> cancelled`, `reserved -> expired`) with explanatory rejection messages.
 - Automatic holding-window expiry calculation (`RESERVATION_HOLD_MINUTES`).
@@ -148,6 +160,6 @@ No seat-count column is stored on `sessions` or `events`. Occupied seat counts a
 ## 5. What Would Break First at 100x the Data?
 
 1. **Row-lock contention on popular `sessions`:** Serializing concurrent `create_registration` calls with `FOR UPDATE` on a single session row could create wait queues under extreme burst traffic.
-2. **Search and dashboard queries on `registrations`:** `ILIKE '%...%'` queries over `attendee_name` and `attendee_email`, and unindexed date-range scans on `checked_in_at` / `expired_at`, would become full/index scans; adding PostgreSQL `pg_trgm` GIN indexes and composite indexes `(session_id, status)` / `(checked_in_at)` would be the first remediation.
-3. **On-request expiry sweep:** Running `expire_stale_reservations()` across all sessions during list/dashboard requests would scan `registrations` frequently; adding a partial index on `(expires_at) WHERE status = 'reserved'` and moving periodic sweeps to a scheduled cron job (`flask expire-reservations`) would offload request latency.
+2. **Search and dashboard queries on `registrations`:** `ILIKE '%...%'` queries over `attendee_name` and `attendee_email` would still become full scans. Migration `9b1f3c7a2d4e` adds `(session_id, status)`, partial `(expires_at)` and `(checked_in_at)` indexes, but the text search needs PostgreSQL `pg_trgm` GIN indexes next.
+3. **On-request expiry sweep:** Running `expire_stale_reservations()` across all sessions during list/dashboard requests would scan `registrations` frequently; the partial index on `(expires_at) WHERE status = 'reserved'` narrows it, and moving periodic sweeps to a scheduled cron job (`flask expire-reservations`) would offload request latency entirely.
 4. **Synchronous CSV import:** Large multi-thousand-row CSVs processed row-by-row in one HTTP request could hit Gunicorn request timeouts; background job queuing or batched inserts would be needed.

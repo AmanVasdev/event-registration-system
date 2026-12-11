@@ -1,4 +1,150 @@
-# Assignment 12 — Event Registration
+# Gather — Event Registration and Management System
+
+Gather is a server-rendered Flask application for running multi-day conferences and workshops. It
+gives organizers a place to publish events and sessions with real seat capacities, gives check-in
+staff a focused door list, and gives attendees a public event site with live seat counts and
+self-service reservations.
+
+The project was built for the Busy Infotech assignment in this repository. The original brief is
+kept below as the authoritative requirement list.
+
+## Live application
+
+- **Repository:** https://github.com/AmanVasdev/event-registration-system
+- **Live URL:** see `SUBMISSION.md` (the deployed URL and demo credentials are recorded there)
+
+## What it does
+
+- **Accounts and roles.** Organizers and check-in staff sign in with email and password. Role checks
+  run on the server, not only in the interface.
+- **Events.** Create, edit, archive and restore events with a title, description, category, cover
+  image, venue and date range.
+- **Sessions.** Add sessions inside an event with a start/end time, location and seat capacity.
+  Capacity cannot be reduced below the number of occupied seats.
+- **Registration lifecycle.** `Reserved -> Confirmed -> Checked In`, with cancellation from
+  reserved/confirmed and automatic expiry after the holding window. Illegal moves are rejected with
+  an explanation.
+- **No overbooking.** Occupancy is counted from active registrations under a `SELECT ... FOR UPDATE`
+  lock on the session row.
+- **Staff assignment.** Organizers assign staff to sessions; staff see only their assigned sessions.
+- **Search and filters.** Registrations are searched, filtered, sorted and paginated on the server.
+- **CSV.** Bulk import with a per-row created/duplicate/rejected report, and a formula-safe check-in
+  export.
+- **Dashboard.** Sessions today, check-ins today, expirations this week, full sessions, status and
+  session breakdowns, and a fourteen-day check-in chart.
+- **Immutable history.** Every registration has an append-only timeline protected by ORM listeners
+  and PostgreSQL triggers.
+- **Capacity alerts.** Full sessions appear in the alerts area with a navigation badge; dismissing
+  an alert hides it until the session fills again.
+- **Public site.** A Luma-inspired landing page, event calendar, event detail pages, `.ics` download
+  and public reservation form.
+
+## Technology
+
+- Python 3, Flask 3, Jinja2
+- SQLAlchemy 2 and Flask-SQLAlchemy
+- Alembic and Flask-Migrate
+- PostgreSQL (Neon in production, SQLite in tests)
+- Flask-Login, Flask-WTF/CSRF, Werkzeug password hashing
+- Bootstrap 5 for layout and form controls, plus a custom editorial design system
+- Chart.js on the two dashboards
+- Gunicorn on Render
+
+## Local setup
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements-dev.txt
+```
+
+Create a `.env` file in the project root. Never commit it.
+
+```env
+DATABASE_URL=postgresql://user:password@host:5432/dbname
+SECRET_KEY=replace-with-a-long-random-value
+RESERVATION_HOLD_MINUTES=15
+APP_TIMEZONE=UTC
+SESSION_COOKIE_SECURE=false
+```
+
+`DATABASE_URL` may be a provider-style `postgres://` or `postgresql://` URL; `config.py` rewrites it
+to `postgresql+psycopg://` so the installed psycopg 3 driver is used explicitly.
+
+Apply the schema and create the first organizer:
+
+```bash
+flask --app run.py db upgrade
+python create_admin.py
+flask --app run.py run
+```
+
+The app is then at `http://127.0.0.1:5000/`.
+
+## Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `SECRET_KEY` | Yes | Flask session and CSRF signing key |
+| `RESERVATION_HOLD_MINUTES` | No (default `15`) | How long a reservation stays `reserved` |
+| `APP_TIMEZONE` | No (default `UTC`) | Timezone used for dashboard day boundaries |
+| `SESSION_COOKIE_SECURE` | No | Defaults to on when `RENDER` is set |
+| `REMEMBER_COOKIE_SECURE` | No | Defaults to on when `RENDER` is set |
+| `TRUST_PROXY` | No | Defaults to on when `RENDER` is set |
+| `LOG_LEVEL` | No (default `INFO`) | Application log level |
+
+## Database and migrations
+
+The schema is managed with Alembic. The current head is `9b1f3c7a2d4e`.
+
+```bash
+flask --app run.py db upgrade
+flask --app run.py db current
+flask --app run.py db downgrade base   # only on a scratch database
+```
+
+The migrations are additive. They preserve existing users, events and registrations. See
+`docs/schema.md` for every table, column, relationship and constraint.
+
+## Tests
+
+```bash
+.venv\Scripts\python.exe -m pytest -q
+```
+
+The suite uses a temporary SQLite database per test, enables foreign keys, and never touches
+production data. The final run was **35 passed**.
+
+## Deployment
+
+The repository includes a `Procfile` with `web: gunicorn run:app`. On Render:
+
+1. Create a Neon PostgreSQL database and copy its connection string.
+2. Create a Render Web Service from this repository.
+3. Set `DATABASE_URL`, `SECRET_KEY`, `RESERVATION_HOLD_MINUTES` and `APP_TIMEZONE`.
+4. Set the build command to `pip install -r requirements.txt`.
+5. Set the start command to `gunicorn run:app` (or use the `Procfile`).
+6. Run `flask --app run.py db upgrade` once against the production database, either from a Render
+   shell or as part of the release step.
+7. Open `/health` and `/health/db`, then sign in and check the dashboard.
+
+Render free instances sleep when idle, so the first request after inactivity can take up to a
+minute. That is noted in `SUBMISSION.md`.
+
+## Documentation
+
+- `docs/architecture.md` — moving pieces, runtime locations, request paths, what was not built
+- `docs/schema.md` — tables, relationships, constraints, denormalisation, scaling limits
+- `docs/plan.md` — milestones, build order, estimates, what was cut
+- `docs/decisions.md` — the real design decisions, including one that was reversed
+- `docs/ai-prompts.md` — the AI prompts used and the corrections made
+- `docs/requirement-traceability.md` — requirement-to-code-to-test mapping
+- `docs/final-completion-report.md` — verification results and remaining owner actions
+
+---
+
+# Assignment 12 — Event Registration (original brief)
 
 ## The scenario
 
