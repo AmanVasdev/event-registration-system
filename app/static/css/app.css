@@ -874,6 +874,7 @@ p { color: var(--ink-soft); }
 .chart-box { position: relative; height: 260px; }
 .chart-box.short { height: 210px; }
 .chart-box canvas { max-width: 100%; }
+.chart-box .chart-skeleton { position: absolute; inset: 0; border-radius: var(--radius-sm); z-index: 1; }
 
 .list-clean { list-style: none; margin: 0; padding: 0; }
 .list-row {

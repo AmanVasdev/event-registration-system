@@ -171,7 +171,7 @@
                 {% if history_items %}
                 <div class="timeline">
                     {% for item in history_items %}
-                    <div class="timeline-item {{ 'is-current' if loop.first else '' }}">
+                    <div class="timeline-item {{ 'is-current' if loop.last else '' }}">
                         <div class="when">{{ item.changed_at | format_dt }}</div>
                         <div class="what">
                             {% if item.old_status is none %}

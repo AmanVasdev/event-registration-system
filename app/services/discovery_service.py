@@ -50,7 +50,12 @@ def _event_totals(stats: list[dict]) -> dict:
 
 def get_homepage_data(q: str = "", category: str = "") -> dict:
     events = list_public_events(q=q, category=category)
-    all_stats = get_sessions_with_stats(include_archived=False)
+    event_ids = {event.id for event in events}
+    all_stats = [
+        item
+        for item in get_sessions_with_stats(include_archived=False)
+        if item["session"].event_id in event_ids
+    ]
     grouped = _sessions_by_event(all_stats)
 
     totals = {

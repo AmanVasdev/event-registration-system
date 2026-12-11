@@ -71,7 +71,7 @@
         </div>
         <div class="card-body">
             {% if k.total_registrations > 0 %}
-            <div class="chart-box short"><canvas id="statusChart"></canvas></div>
+            <div class="chart-box short"><div class="chart-skeleton skeleton" aria-hidden="true"></div><canvas id="statusChart"></canvas></div>
             <div class="d-flex flex-wrap gap-3 justify-content-center mt-3">
                 {% for label in data.charts.status.labels %}
                 <span class="small text-muted d-inline-flex align-items-center gap-1">
@@ -96,7 +96,7 @@
             <span class="badge bg-light">{{ data.charts.checkins_14d["values"] | sum }} total</span>
         </div>
         <div class="card-body">
-            <div class="chart-box short"><canvas id="checkins14dChart"></canvas></div>
+            <div class="chart-box short"><div class="chart-skeleton skeleton" aria-hidden="true"></div><canvas id="checkins14dChart"></canvas></div>
         </div>
     </div>
 </div>
@@ -108,7 +108,7 @@
     </div>
     <div class="card-body">
         {% if data.session_stats %}
-        <div class="chart-box"><canvas id="sessionChart"></canvas></div>
+        <div class="chart-box"><div class="chart-skeleton skeleton" aria-hidden="true"></div><canvas id="sessionChart"></canvas></div>
         {% else %}
         <div class="empty-state" style="padding: 2.2rem 1rem;">
             <div class="icon">{{ icon("clock", 28) }}</div>

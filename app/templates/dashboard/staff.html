@@ -50,7 +50,7 @@
         <div class="card-header"><h6 class="mb-0">Assigned registrations by status</h6></div>
         <div class="card-body">
             {% if k.total_registrations > 0 %}
-            <div class="chart-box short"><canvas id="staffStatusChart"></canvas></div>
+            <div class="chart-box short"><div class="chart-skeleton skeleton" aria-hidden="true"></div><canvas id="staffStatusChart"></canvas></div>
             <div class="d-flex flex-wrap gap-3 justify-content-center mt-3">
                 {% for label in data.charts.status.labels %}
                 <span class="small text-muted d-inline-flex align-items-center gap-1">
@@ -71,7 +71,7 @@
             <span class="badge bg-light">{{ data.charts.checkins_14d["values"] | sum }} total</span>
         </div>
         <div class="card-body">
-            <div class="chart-box short"><canvas id="staffCheckinsChart"></canvas></div>
+            <div class="chart-box short"><div class="chart-skeleton skeleton" aria-hidden="true"></div><canvas id="staffCheckinsChart"></canvas></div>
         </div>
     </div>
 </div>

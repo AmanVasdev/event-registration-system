@@ -87,6 +87,43 @@
       }
     }
 
+    /* Count KPI numbers up from zero.  The final value is already in the HTML,
+       so the page is correct without JavaScript and for reduced-motion users. */
+    if (!reduceMotion) {
+      document.querySelectorAll(".kpi-value").forEach(function (el) {
+        var target = parseInt((el.textContent || "").replace(/[^0-9-]/g, ""), 10);
+        if (isNaN(target) || target <= 0) return;
+        var started = null;
+        var duration = 850;
+        el.textContent = "0";
+        function tick(timestamp) {
+          if (started === null) started = timestamp;
+          var progress = Math.min((timestamp - started) / duration, 1);
+          var eased = 1 - Math.pow(1 - progress, 3);
+          el.textContent = Math.round(target * eased).toLocaleString();
+          if (progress < 1) {
+            window.requestAnimationFrame(tick);
+          } else {
+            el.textContent = target.toLocaleString();
+          }
+        }
+        window.requestAnimationFrame(tick);
+      });
+    }
+
+    /* Chart skeletons are a brief loading state; Chart.js draws over them. */
+    function clearChartSkeletons() {
+      document.querySelectorAll(".chart-box .chart-skeleton").forEach(function (el) {
+        el.remove();
+      });
+    }
+    if (document.readyState === "complete") {
+      clearChartSkeletons();
+    } else {
+      window.addEventListener("load", clearChartSkeletons);
+    }
+    window.setTimeout(clearChartSkeletons, 1600);
+
     /* Keep event media honest if the image is already cached */
     document.querySelectorAll(".event-media img").forEach(function (img) {
       if (img.complete && img.naturalWidth > 0) img.classList.add("is-loaded");
