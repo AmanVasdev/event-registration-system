@@ -59,6 +59,14 @@ class Registration(db.Model):
             postgresql_where=text("status IN ('reserved', 'confirmed', 'checked_in')"),
             sqlite_where=text("status IN ('reserved', 'confirmed', 'checked_in')"),
         ),
+        Index("ix_registrations_session_status", "session_id", "status"),
+        Index(
+            "ix_registrations_expires_reserved",
+            "expires_at",
+            postgresql_where=text("status = 'reserved'"),
+            sqlite_where=text("status = 'reserved'"),
+        ),
+        Index("ix_registrations_checked_in_at", "checked_in_at"),
     )
 
     def __repr__(self):

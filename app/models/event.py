@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import CheckConstraint
+from sqlalchemy import CheckConstraint, Index
 
 from app.constants import DEFAULT_EVENT_CATEGORY
 from app.extensions import db
@@ -44,6 +44,7 @@ class Event(db.Model):
 
     __table_args__ = (
         CheckConstraint("end_date > start_date", name="check_event_dates"),
+        Index("ix_events_archived_start", "is_archived", "start_date"),
     )
 
     def __repr__(self):

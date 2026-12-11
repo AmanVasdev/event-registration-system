@@ -56,7 +56,7 @@ Status meanings:
 |---|---|---|---|
 | Audit models, relationships, migrations, constraints | `app/models/*`, `migrations/versions/*`, `docs/schema.md` | Complete | `flask db upgrade`/`downgrade` on a scratch SQLite database; `tests/conftest.py` enables SQLite foreign keys |
 | Do not drop/reset production Neon data | Additive migrations `4f67867e06df` and `9b1f3c7a2d4e`; no `drop_all` outside tests | Complete | Migration review; `docs/decisions.md` Decision 13 |
-| New migration explained, created, tested, upgrade/downgrade verified | `migrations/versions/9b1f3c7a2d4e_add_event_discovery_fields_audit_protections_and_indexes.py` | Complete | Manual `flask db upgrade` and `flask db downgrade base` on `instance/tmp_migration_check.db`; both succeeded |
+| New migration explained, created, tested, upgrade/downgrade verified | `migrations/versions/9b1f3c7a2d4e_add_event_discovery_fields_audit_protections_and_indexes.py` | Complete | Manual `flask db upgrade`, `flask db check` and `flask db downgrade base` on `instance/final_migration_check.db`; all succeeded |
 | Concurrency protection | `SELECT ... FOR UPDATE` on `sessions`; SQLite-only per-session lock for tests | Complete | `tests/test_registrations_alerts_history.py::test_concurrent_public_registrations_cannot_overbook` |
 | Database vs application validation documented | `docs/schema.md` section 3 | Complete | Documentation review |
 

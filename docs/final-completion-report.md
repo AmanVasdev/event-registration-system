@@ -24,6 +24,7 @@ These are the checks that were run, not claims based on reading code.
 | Full test suite | `.venv\Scripts\python.exe -m pytest -q` | **35 passed** in about 90 seconds |
 | Migration upgrade | `flask --app run.py db upgrade` against a scratch SQLite database | Reached head `9b1f3c7a2d4e`; all seven tables and both audit triggers created |
 | Migration downgrade | `flask --app run.py db downgrade base` against the same scratch database | Returned to an empty schema with only `alembic_version` left |
+| Migration parity | `flask --app run.py db check` against the migrated scratch database | `No new upgrade operations detected.` |
 | Template compilation | `app.jinja_env.get_template(name)` for every template | **26 templates compiled** |
 | Route map | `app.url_map.iter_rules()` | `/`, `/health`, `/health/db`, public routes, auth, dashboard, events, sessions, registrations, alerts and staff routes all registered |
 | Static assets | `tests/test_production_readiness.py::test_static_assets_are_served` | CSS and JS return 200 |
