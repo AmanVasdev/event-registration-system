@@ -38,6 +38,8 @@ kept below as the authoritative requirement list.
   an alert hides it until the session fills again.
 - **Public site.** A Luma-inspired landing page, event calendar, event detail pages, `.ics` download
   and public reservation form.
+- **Mobile-first layout.** The public header, login form, dashboards and data tables are designed to
+  work at phone width without horizontal scrolling; tables stack into labelled cards on small screens.
 
 ## Technology
 

@@ -149,12 +149,19 @@ The site was rebuilt around a warm editorial design system in `app/static/css/ap
 - a public header/footer and a separate portal sidebar/topbar sharing one `base.html`;
 - responsive layouts down to phone width.
 
+The public calendar and homepage now share the same event-card macro, so event imagery, dates,
+categories and live seat counts stay consistent. On phones the public header collapses to the brand
+and menu button, the login page hides the decorative image so the form is immediately visible, and
+data tables stack into labelled cards instead of scrolling sideways. The mobile layout was checked at
+390px, tablet at 768px and desktop at 1440px; the page body stays within the viewport at each size.
+
 `app/static/js/app.js` adds progressive enhancement only:
 
 - sticky header shadow and mobile navigation;
 - portal sidebar with overlay and Escape-to-close;
 - password reveal;
 - scroll-triggered reveals, skipped when `prefers-reduced-motion` is set;
+- animated KPI counters and brief chart skeletons;
 - flash messages that fade into toasts;
 - CSV drag-and-drop file label;
 - a confirmation modal for destructive forms;

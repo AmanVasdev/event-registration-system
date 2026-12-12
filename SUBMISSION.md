@@ -33,6 +33,7 @@ language with a sidebar, KPI cards and Chart.js analytics.
 - Capacity alerts with a navigation badge, dismissal and reappearance.
 - Public event calendar, event detail pages, `.ics` download and self-service reservation.
 - Responsive layout, reduced-motion support and progressive-enhancement JavaScript.
+- Mobile-first header, login form and stacked data tables with no horizontal page overflow.
 
 ## Technology stack
 
