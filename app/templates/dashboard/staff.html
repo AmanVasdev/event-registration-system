@@ -83,7 +83,7 @@
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0 responsive-table">
                 <thead>
                     <tr>
                         <th>Session</th>
@@ -97,15 +97,15 @@
                     {% for item in data.session_stats %}
                     {% set s = item.session %}
                     <tr>
-                        <td class="fw-semibold">{{ s.title }}</td>
-                        <td>{{ s.event.title }}</td>
-                        <td class="small text-muted">{{ s.start_time | format_dt }}</td>
-                        <td>
+                        <td class="fw-semibold" data-label="Session">{{ s.title }}</td>
+                        <td data-label="Event">{{ s.event.title }}</td>
+                        <td class="small text-muted" data-label="Schedule">{{ s.start_time | format_dt }}</td>
+                        <td data-label="Seats">
                             <span class="status-pill {{ 'status-expired' if item.is_full else 'status-confirmed' }}">
                                 {{ item.occupied }}/{{ s.capacity }}
                             </span>
                         </td>
-                        <td class="text-end">
+                        <td class="text-end" data-label="Action">
                             <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}" class="btn btn-sm btn-outline-secondary">
                                 Open check-in
                             </a>

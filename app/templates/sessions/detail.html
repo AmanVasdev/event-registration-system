@@ -99,7 +99,7 @@
             <div class="card-body p-0">
                 {% if registrations %}
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0 responsive-table">
                         <thead>
                             <tr>
                                 <th>Attendee</th>
@@ -110,12 +110,12 @@
                         <tbody>
                             {% for reg in registrations %}
                             <tr>
-                                <td>
+                                <td data-label="Attendee">
                                     <a class="fw-semibold" href="{{ url_for('registrations.registration_detail', reg_id=reg.id) }}">{{ reg.attendee_name }}</a>
                                     <div class="small text-muted">{{ reg.attendee_email }}</div>
                                 </td>
-                                <td>{{ status_pill(reg.status) }}</td>
-                                <td class="text-end">
+                                <td data-label="Status">{{ status_pill(reg.status) }}</td>
+                                <td class="text-end" data-label="Actions">
                                     <div class="d-inline-flex gap-1">
                                         {% if reg.status == 'reserved' %}
                                         <form method="POST" action="{{ url_for('registrations.transition_registration_route', reg_id=reg.id) }}">

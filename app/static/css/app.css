@@ -1118,6 +1118,35 @@ p { color: var(--ink-soft); }
   .auth-shell { border-radius: var(--radius); }
   .auth-quote { padding: 1.4rem; }
   .app-footer { flex-direction: column; }
+  .responsive-table thead { display: none; }
+  .responsive-table,
+  .responsive-table tbody,
+  .responsive-table tr,
+  .responsive-table td { display: block; width: 100%; }
+  .responsive-table tr {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 0.9rem 1rem;
+    margin-bottom: 0.75rem;
+    background: var(--surface);
+  }
+  .responsive-table td {
+    border: 0 !important;
+    padding: 0.3rem 0;
+    text-align: left !important;
+  }
+  .responsive-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 800;
+    margin-bottom: 0.15rem;
+  }
+  .responsive-table td:last-child { padding-top: 0.6rem; }
+  .responsive-table td .btn { width: 100%; }
 }
 
 @media (max-width: 479.98px) {

@@ -92,7 +92,7 @@
 
             {% if session_stats %}
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0 responsive-table">
                     <thead>
                         <tr>
                             <th>Session</th>
@@ -107,15 +107,15 @@
                         {% set s = item.session %}
                         {% set pct = ((item.occupied / s.capacity) * 100) | round | int if s.capacity else 0 %}
                         <tr>
-                            <td>
+                            <td data-label="Session">
                                 <a class="fw-semibold" href="{{ url_for('sessions.session_detail', session_id=s.id) }}">{{ s.title }}</a>
                                 <div class="small text-muted">{{ s.location }} &middot; {{ item.duration_minutes }} min</div>
                             </td>
-                            <td class="small">
+                            <td class="small" data-label="Schedule">
                                 <div>{{ s.start_time | format_dt }}</div>
                                 <div class="text-muted">to {{ s.end_time | format_dt }}</div>
                             </td>
-                            <td style="min-width: 150px;">
+                            <td style="min-width: 150px;" data-label="Capacity">
                                 <div class="d-flex justify-content-between small mb-1">
                                     <span>{{ item.occupied }} / {{ s.capacity }}</span>
                                     <span class="{{ 'text-danger' if item.is_full else 'text-muted' }}">{{ item.remaining }} left</span>
@@ -124,8 +124,8 @@
                                     <div class="progress-bar {{ 'bg-danger' if item.is_full else 'bg-primary' }}" style="width: {{ [pct, 100] | min }}%"></div>
                                 </div>
                             </td>
-                            <td>{{ item.staff_count }}</td>
-                            <td class="text-end">
+                            <td data-label="Staff">{{ item.staff_count }}</td>
+                            <td class="text-end" data-label="Actions">
                                 <div class="d-inline-flex gap-1">
                                     <a href="{{ url_for('sessions.session_detail', session_id=s.id) }}" class="btn btn-sm btn-outline-secondary">Manage</a>
                                     {% if not event.is_archived %}

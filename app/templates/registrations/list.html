@@ -74,7 +74,7 @@
 <div class="surface overflow-hidden">
     {% if registrations %}
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0 responsive-table">
             <thead>
                 <tr>
                     <th>Attendee</th>
@@ -87,7 +87,7 @@
             <tbody>
                 {% for reg in registrations %}
                 <tr>
-                    <td>
+                    <td data-label="Attendee">
                         <div class="d-flex align-items-center gap-2">
                             <span class="avatar" style="width: 32px; height: 32px; font-size: 0.72rem;">{{ (reg.attendee_name or "?")[0] | upper }}</span>
                             <div>
@@ -96,13 +96,13 @@
                             </div>
                         </div>
                     </td>
-                    <td>
+                    <td data-label="Event / session">
                         <div class="fw-semibold">{{ reg.session.title }}</div>
                         <div class="small text-muted">{{ reg.session.event.title }}</div>
                     </td>
-                    <td>{{ status_pill(reg.status) }}</td>
-                    <td class="small text-muted">{{ reg.reserved_at | format_dt }}</td>
-                    <td class="text-end">
+                    <td data-label="Status">{{ status_pill(reg.status) }}</td>
+                    <td class="small text-muted" data-label="Reserved">{{ reg.reserved_at | format_dt }}</td>
+                    <td class="text-end" data-label="Actions">
                         <a href="{{ url_for('registrations.registration_detail', reg_id=reg.id) }}"
                            class="btn btn-sm btn-outline-secondary">Timeline</a>
                     </td>
