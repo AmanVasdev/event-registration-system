@@ -20,3 +20,4 @@ instance/
 *.db
 *.sqlite3
 tmp_*.db
+.openchamber/
