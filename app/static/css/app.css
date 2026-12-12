@@ -1088,6 +1088,12 @@ p { color: var(--ink-soft); }
 
 @media (max-width: 767.98px) {
   body { font-size: 14.5px; }
+  .site-header-inner { min-height: 64px; gap: 0.75rem; }
+  .brand-sub { display: none; }
+  .site-actions .btn-primary { display: none; }
+  .auth-visual { display: none; }
+  .auth-shell { min-height: auto; }
+  .auth-form { padding: 1.5rem; }
   .app-content { padding: 1.15rem 1rem 2.5rem; }
   .app-topbar { padding: 0 1rem; }
   .event-grid > .event-card, .event-grid > .event-card.is-featured { grid-column: span 12; }
@@ -1189,3 +1195,6 @@ hr { border-color: var(--line); opacity: 1; }
 .error-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; }
 
 .rotate-180 { transform: rotate(180deg); }
+
+#how-it-works,
+section[id] { scroll-margin-top: 92px; }
