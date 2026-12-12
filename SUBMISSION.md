@@ -108,7 +108,31 @@ Do not run `db downgrade base` against production. It is only for a scratch data
 ```
 
 The suite uses a temporary SQLite database per test, enables foreign keys, and never touches
-production data. The final run was **35 passed**.
+production data. The final run was **36 passed**.
+
+## Current production status (12 December 2026)
+
+The new code is deployed, but the live site cannot reach Neon because the password in Render's
+`DATABASE_URL` is stale. The live `/health/db` endpoint reports:
+
+```json
+{"status":"error","database":"unreachable","stage":"connect","error_type":"OperationalError"}
+```
+
+The full Render-side error is `password authentication failed for user 'neondb_owner'`. The Neon
+host is reachable over IPv4; this is a credential problem, not a code or network problem.
+
+To restore the live site:
+
+1. Open the Neon dashboard for this project and copy the current connection string.
+2. In Render, open the existing web service, go to **Environment**, and replace `DATABASE_URL` with
+   the current Neon string. Save the change.
+3. Redeploy the service (Render usually redeploys automatically after an environment change).
+4. Open `/health/db`. It should return
+   `{"status":"success","database":"ok","migration_revision":"9b1f3c7a2d4e"}`.
+5. If the revision is older, run `flask --app run.py db upgrade` in a Render shell, or make sure the
+   start command is `flask --app run.py db upgrade && gunicorn run:app`.
+6. Check `/`, `/public/events`, `/login`, the organizer dashboard and the staff dashboard.
 
 ## Deployment on Render + Neon
 
@@ -135,9 +159,9 @@ minute. That is expected, not a broken deployment.
 - The migrations are additive and designed to preserve existing Neon accounts and events. Apply
   `flask --app run.py db upgrade` before testing the live site.
 - The public homepage is `/`; signed-in users are redirected to `/dashboard`.
-- The login-500 investigation is documented in `docs/final-completion-report.md`. The code fixes the
-  dashboard query/template path and the database URL handling; the live environment still needs the
-  migration applied and a final login check.
+- The login-500 investigation is documented in `docs/final-completion-report.md`. The live blocker
+  is the stale Neon password in Render's `DATABASE_URL`; update it and redeploy, then verify
+  `/health/db` and the login flow.
 
 ## Demo credentials
 

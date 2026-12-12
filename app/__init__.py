@@ -1,13 +1,10 @@
 import logging
-import re
-import socket
 from datetime import datetime
 
 from flask import Flask, jsonify, render_template, request
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError
 from sqlalchemy import text
-from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -26,22 +23,6 @@ from app.utils.datetime_utils import (
     format_month,
     format_time,
 )
-
-
-def _safe_db_error(exc: Exception) -> str:
-    """Return a short database error with credentials removed.
-
-    The health endpoint is public, so it must never echo a connection string.
-    The full exception still goes to the Render log.
-    """
-    message = str(exc)
-    message = re.sub(
-        r"(postgres(?:ql)?(?:\+\w+)?://)[^@\s]+@",
-        r"\1***@",
-        message,
-    )
-    message = re.sub(r"(password=)[^\s&]+", r"\1***", message, flags=re.IGNORECASE)
-    return message[:1500]
 
 
 def create_app(test_config=None):
@@ -184,77 +165,6 @@ def create_app(test_config=None):
             "message": "Event Registration System is running!",
         })
 
-    @app.get("/health/net")
-    def health_net():
-        """Diagnose outbound TCP reachability to the configured database host.
-
-        This endpoint never returns the connection string or credentials.  It
-        exists because a Render instance can be healthy while its network cannot
-        reach the Neon endpoint, which looks like a generic 500 to users.
-        """
-        try:
-            url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
-        except Exception as exc:  # malformed URL is a configuration error
-            return jsonify({
-                "status": "error",
-                "stage": "parse",
-                "error_type": type(exc).__name__,
-            }), 503
-
-        host = url.host
-        port = url.port or 5432
-        if not host:
-            return jsonify({
-                "status": "error",
-                "stage": "host",
-                "message": "Database URL has no host.",
-            }), 503
-
-        try:
-            addresses = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-        except OSError as exc:
-            return jsonify({
-                "status": "error",
-                "stage": "dns",
-                "host": host,
-                "port": port,
-                "error_type": type(exc).__name__,
-                "error": _safe_db_error(exc),
-            }), 503
-
-        results = []
-        seen = set()
-        for family, socktype, proto, _canonname, sockaddr in addresses:
-            key = (family, sockaddr)
-            if key in seen:
-                continue
-            seen.add(key)
-            entry = {
-                "family": "IPv6" if family == socket.AF_INET6 else "IPv4",
-                "address": sockaddr[0],
-                "port": sockaddr[1],
-            }
-            try:
-                sock = socket.socket(family, socktype, proto)
-                sock.settimeout(5)
-                try:
-                    sock.connect(sockaddr)
-                    entry["ok"] = True
-                finally:
-                    sock.close()
-            except OSError as exc:
-                entry["ok"] = False
-                entry["error_type"] = type(exc).__name__
-                entry["error"] = _safe_db_error(exc)
-            results.append(entry)
-
-        return jsonify({
-            "status": "success" if any(item.get("ok") for item in results) else "error",
-            "host": host,
-            "port": port,
-            "addresses": results,
-        }), 200 if any(item.get("ok") for item in results) else 503
-
     @app.get("/health/db")
     def health_db():
         # Keep the public response free of connection strings and credentials.
@@ -268,7 +178,6 @@ def create_app(test_config=None):
                 "database": "unreachable",
                 "stage": "connect",
                 "error_type": type(exc).__name__,
-                "error": _safe_db_error(exc),
             }), 503
 
         try:
@@ -282,7 +191,6 @@ def create_app(test_config=None):
                 "database": "ok",
                 "stage": "migration",
                 "error_type": type(exc).__name__,
-                "error": _safe_db_error(exc),
             }), 503
 
         return jsonify({

@@ -78,7 +78,7 @@ Status meanings:
 
 | Requirement | Implementation | Status | Evidence |
 |---|---|---|---|
-| Run the complete test suite on an isolated database | `tests/conftest.py` creates a temporary SQLite file per test, enables foreign keys, and never touches production | Complete | `35 passed` on the final run |
+| Run the complete test suite on an isolated database | `tests/conftest.py` creates a temporary SQLite file per test, enables foreign keys, and never touches production | Complete | `36 passed` on the final run |
 | Test auth, authorization, events, sessions, registrations, cancellation, expiry, confirmation, check-in, capacity, concurrency, audit, alerts, CSV, search, filter, pagination, dashboard, homepage, event details, errors | `tests/test_*.py` | Complete | See the test names in sections 1–3 |
 | Migration checks | Alembic upgrade/downgrade on a scratch database | Complete | Manual run, output recorded in the final report |
 | Application startup, route and template checks | `create_app()` + `app.jinja_env.get_template()` for all 26 templates + `app.url_map.iter_rules()` | Complete | Manual script, output recorded in the final report |
