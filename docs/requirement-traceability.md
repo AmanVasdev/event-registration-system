@@ -83,7 +83,7 @@ Status meanings:
 | Migration checks | Alembic upgrade/downgrade on a scratch database | Complete | Manual run, output recorded in the final report |
 | Application startup, route and template checks | `create_app()` + `app.jinja_env.get_template()` for all 26 templates + `app.url_map.iter_rules()` | Complete | Manual script, output recorded in the final report |
 | Static asset checks | `tests/test_production_readiness.py::test_static_assets_are_served` | Complete | Test passes |
-| Render/Neon/Gunicorn production configuration | `Procfile`, `config.py`, `run.py`, `SUBMISSION.md` | Complete in code; live deploy pending | `Procfile` contains `web: gunicorn run:app`; `config.py` normalises `DATABASE_URL`; `SESSION_COOKIE_SECURE` defaults on Render |
+| Render/Neon/Gunicorn production configuration | `Procfile`, `config.py`, `run.py`, `SUBMISSION.md` | Complete in code; live deploy pending | `Procfile` contains `web: flask --app run.py db upgrade && gunicorn run:app`; `config.py` normalises `DATABASE_URL`; `SESSION_COOKIE_SECURE` defaults on Render |
 | Never hardcode or print credentials | `config.py` reads environment variables; logging never prints `DATABASE_URL` or `SECRET_KEY`; `.env` is git-ignored | Complete | `git status` shows no `.env`; code review |
 | Prepare exact manual deployment steps | `SUBMISSION.md` deployment section | Complete | See `SUBMISSION.md` |
 

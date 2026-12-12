@@ -118,15 +118,16 @@ production data. The final run was **35 passed**.
 
 ## Deployment
 
-The repository includes a `Procfile` with `web: gunicorn run:app`. On Render:
+The repository includes a `Procfile` with `web: flask --app run.py db upgrade && gunicorn run:app`. On Render:
 
 1. Create a Neon PostgreSQL database and copy its connection string.
 2. Create a Render Web Service from this repository.
 3. Set `DATABASE_URL`, `SECRET_KEY`, `RESERVATION_HOLD_MINUTES` and `APP_TIMEZONE`.
 4. Set the build command to `pip install -r requirements.txt`.
-5. Set the start command to `gunicorn run:app` (or use the `Procfile`).
-6. Run `flask --app run.py db upgrade` once against the production database, either from a Render
-   shell or as part of the release step.
+5. Set the start command to `flask --app run.py db upgrade && gunicorn run:app` (the `Procfile`
+   already contains this, so the migration runs on every deploy).
+6. If Render has a custom start command in the dashboard, update it to the same value; otherwise the
+   `Procfile` is used.
 7. Open `/health` and `/health/db`, then sign in and check the dashboard.
 
 Render free instances sleep when idle, so the first request after inactivity can take up to a

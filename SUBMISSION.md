@@ -117,9 +117,10 @@ production data. The final run was **35 passed**.
 3. Set the environment variables listed above. At minimum: `DATABASE_URL`, `SECRET_KEY`,
    `RESERVATION_HOLD_MINUTES`, `APP_TIMEZONE`.
 4. Build command: `pip install -r requirements.txt`.
-5. Start command: `gunicorn run:app` (the `Procfile` already contains this).
-6. Apply the migration once against the production database:
-   `flask --app run.py db upgrade`.
+5. Start command: `flask --app run.py db upgrade && gunicorn run:app` (the `Procfile` already
+   contains this, so the migration runs on every deploy).
+6. If Render has a custom start command in the dashboard, update it to the same value. Otherwise the
+   `Procfile` is used and the migration runs automatically.
 7. Check `/health` and `/health/db`, then sign in and open the dashboard.
 8. Seed demo data and record the demo credentials below.
 
@@ -128,7 +129,7 @@ minute. That is expected, not a broken deployment.
 
 ## Notes for the reviewer
 
-- Production startup uses Gunicorn (`gunicorn run:app`, also in `Procfile`).
+- Production startup runs `flask --app run.py db upgrade` and then Gunicorn (`gunicorn run:app`, also in `Procfile`).
 - Reservations in `reserved` status expire after `RESERVATION_HOLD_MINUTES` (default `15`) on
   capacity-sensitive reads/writes, or via `flask expire-reservations`.
 - The migrations are additive and designed to preserve existing Neon accounts and events. Apply

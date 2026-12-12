@@ -35,7 +35,7 @@ The application is a server-rendered Flask web application backed by PostgreSQL:
 ## 2. Where Each Piece Runs
 
 - **Browser:** renders the HTML/CSS, runs the small interaction script and draws the dashboard charts. No business data is filtered in the browser; search, filters, sorting and pagination all happen on the server.
-- **Render web service:** runs Gunicorn (`gunicorn run:app`), which executes Flask, Jinja2, the service layer and SQLAlchemy's connection pool (`pool_pre_ping=True`, `pool_recycle=280`).
+- **Render web service:** runs `flask --app run.py db upgrade` and then Gunicorn (`gunicorn run:app`), which executes Flask, Jinja2, the service layer and SQLAlchemy's connection pool (`pool_pre_ping=True`, `pool_recycle=280`).
 - **Neon PostgreSQL:** the persistent database. It enforces foreign keys, check constraints, partial unique indexes, append-only audit triggers and `SELECT ... FOR UPDATE` row locks.
 - **Local development / tests:** the same application factory runs against SQLite. Tests use an isolated temporary SQLite file per test and enable foreign-key enforcement, so the suite exercises real constraints without touching production data.
 
