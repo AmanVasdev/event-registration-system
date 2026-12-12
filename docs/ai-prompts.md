@@ -150,7 +150,7 @@ migrations.
 
 **What I corrected:** Passed the real `organizer_user.id` into the event factory, and updated
 `docs/schema.md`, `docs/architecture.md`, `docs/plan.md` and `docs/decisions.md` to match the final
-code, including the new columns, indexes and triggers. The final suite is 36 tests, run against an
+code, including the new columns, indexes and triggers. The final suite is 38 tests, run against an
 isolated SQLite database, not against production.
 
 ## What I Learned About Using the Assistant

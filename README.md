@@ -114,7 +114,7 @@ The migrations are additive. They preserve existing users, events and registrati
 ```
 
 The suite uses a temporary SQLite database per test, enables foreign keys, and never touches
-production data. The final run was **36 passed**.
+production data. The final run was **38 passed**.
 
 ## Deployment
 

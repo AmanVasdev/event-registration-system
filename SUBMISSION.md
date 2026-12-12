@@ -108,31 +108,61 @@ Do not run `db downgrade base` against production. It is only for a scratch data
 ```
 
 The suite uses a temporary SQLite database per test, enables foreign keys, and never touches
-production data. The final run was **36 passed**.
+production data. The final run was **38 passed**.
 
 ## Current production status (12 December 2026)
 
-The new code is deployed, but the live site cannot reach Neon because the password in Render's
-`DATABASE_URL` is stale. The live `/health/db` endpoint reports:
+The live site is working:
 
-```json
-{"status":"error","database":"unreachable","stage":"connect","error_type":"OperationalError"}
-```
+- **Live URL:** https://event-registration-system-5cio.onrender.com/
+- **Alembic revision:** `9b1f3c7a2d4e`
+- **Database:** Neon `neondb`, schema `public`
+- **Schema check:** `flask db check` reports `No new upgrade operations detected.`
 
-The full Render-side error is `password authentication failed for user 'neondb_owner'`. The Neon
-host is reachable over IPv4; this is a credential problem, not a code or network problem.
+The production database was empty when inspected: no `alembic_version` table and no user tables.
+The existing migration chain was applied to that same Neon database. No tables were dropped,
+truncated or reset, and no records were deleted. The migration created:
 
-To restore the live site:
+`users`, `events`, `sessions`, `registrations`, `staff_assignments`, `registration_history`,
+`capacity_alerts` and `alembic_version`.
 
-1. Open the Neon dashboard for this project and copy the current connection string.
-2. In Render, open the existing web service, go to **Environment**, and replace `DATABASE_URL` with
-   the current Neon string. Save the change.
-3. Redeploy the service (Render usually redeploys automatically after an environment change).
-4. Open `/health/db`. It should return
-   `{"status":"success","database":"ok","migration_revision":"9b1f3c7a2d4e"}`.
-5. If the revision is older, run `flask --app run.py db upgrade` in a Render shell, or make sure the
-   start command is `flask --app run.py db upgrade && gunicorn run:app`.
-6. Check `/`, `/public/events`, `/login`, the organizer dashboard and the staff dashboard.
+Verified indexes include `unique_active_attendee_per_session`,
+`unique_unresolved_capacity_alert`, `ix_events_archived_start`,
+`ix_registrations_session_status`, `ix_registrations_expires_reserved` and
+`ix_registrations_checked_in_at`. Verified constraints include `check_user_role`,
+`check_event_dates`, `check_session_capacity`, `check_session_time` and
+`check_registration_status`. Both audit triggers (`registration_history_no_update` and
+`registration_history_no_delete`) exist.
+
+Live checks after migration:
+
+| Route | Result |
+|---|---|
+| `/` | `200` |
+| `/public/events` | `200` |
+| `/login` | `200` |
+| Organizer login → `/organizer` | `200` |
+| Staff login → `/staff` | `200` |
+| `/events`, `/sessions`, `/registrations`, `/alerts` | `200` |
+| `/sessions/1/export-csv` | `200`, valid CSV with demo rows |
+| `/health` | `200` |
+| `/health/db` | `200`, revision `9b1f3c7a2d4e` |
+| Unknown URL | `404` |
+| Staff opening `/organizer` | `403` |
+
+Reservation expiry was tested live: a seeded `reserved` registration with a past `expires_at`
+became `expired` after a public page load, and the audit history recorded
+`reserved -> expired` with the automatic-expiry note.
+
+## Demo credentials
+
+| Role | Email | Password |
+|------|-------|----------|
+| organizer | `organizer@gather.demo` | `GatherDemo!2026#Org` |
+| staff | `staff@gather.demo` | `GatherDemo!2026#Staff` |
+
+These are demo accounts on the public demo site. Change the passwords if the site is kept online
+after submission.
 
 ## Deployment on Render + Neon
 
@@ -159,20 +189,8 @@ minute. That is expected, not a broken deployment.
 - The migrations are additive and designed to preserve existing Neon accounts and events. Apply
   `flask --app run.py db upgrade` before testing the live site.
 - The public homepage is `/`; signed-in users are redirected to `/dashboard`.
-- The login-500 investigation is documented in `docs/final-completion-report.md`. The live blocker
-  is the stale Neon password in Render's `DATABASE_URL`; update it and redeploy, then verify
-  `/health/db` and the login flow.
-
-## Demo credentials
-
-> The live URL and real demo credentials were not available in the development environment. Fill
-> these in after deploying and seeding the production database. Never commit real production
-> secrets to `.env` or to this file.
-
-| Role | Email | Password |
-|------|-------|----------|
-| organizer | `<organizer demo email>` | `<organizer demo password>` |
-| staff | `<staff demo email>` | `<staff demo password>` |
+- The login-500 investigation is documented in `docs/final-completion-report.md`. The live site is
+  now working after the Neon schema was created and the demo data was seeded.
 
 ## Goal checklist
 

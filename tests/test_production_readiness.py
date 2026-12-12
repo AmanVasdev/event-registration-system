@@ -1,4 +1,7 @@
+import re
+
 from sqlalchemy import text
+from werkzeug.security import generate_password_hash
 
 from app.extensions import db
 from app.models import User
@@ -13,6 +16,70 @@ def test_static_assets_are_served(client):
     js = client.get("/static/js/app.js")
     assert js.status_code == 200
     assert b"prefers-reduced-motion" in js.data
+
+
+def test_login_with_csrf_token(csrf_app):
+    with csrf_app.app_context():
+        user = User(
+            name="CSRF Organizer",
+            email="csrf-organizer@example.com",
+            password_hash=generate_password_hash("StrongPassword123!"),
+            role="organizer",
+            is_active=True,
+        )
+        db.session.add(user)
+        db.session.commit()
+
+    client = csrf_app.test_client()
+    page = client.get("/login")
+    assert page.status_code == 200
+    match = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', page.get_data(as_text=True))
+    assert match is not None
+
+    response = client.post(
+        "/login",
+        data={
+            "email": "csrf-organizer@example.com",
+            "password": "StrongPassword123!",
+            "csrf_token": match.group(1),
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    assert "/dashboard" in response.location
+
+
+def test_login_with_csrf_token_over_https(csrf_app):
+    with csrf_app.app_context():
+        user = User(
+            name="HTTPS Organizer",
+            email="https-organizer@example.com",
+            password_hash=generate_password_hash("StrongPassword123!"),
+            role="organizer",
+            is_active=True,
+        )
+        db.session.add(user)
+        db.session.commit()
+
+    client = csrf_app.test_client()
+    page = client.get("/login", base_url="https://localhost")
+    assert page.status_code == 200
+    match = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', page.get_data(as_text=True))
+    assert match is not None
+
+    response = client.post(
+        "/login",
+        data={
+            "email": "https-organizer@example.com",
+            "password": "StrongPassword123!",
+            "csrf_token": match.group(1),
+        },
+        headers={"Referer": "https://localhost/login"},
+        base_url="https://localhost",
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    assert "/dashboard" in response.location
 
 
 def test_health_db_reports_missing_migration_table(client):

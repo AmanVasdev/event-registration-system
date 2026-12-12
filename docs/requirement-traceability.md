@@ -31,7 +31,7 @@ Status meanings:
 | Requirement | Implementation | Status | Work needed | Test evidence |
 |---|---|---|---|---|
 | `/health` must work | `app/__init__.py` `health()` | Complete | None | `tests/test_auth_and_events.py::test_health_and_error_pages` |
-| Valid login must not return HTTP 500 | Login redirects to the dashboard; dashboard queries lifecycle columns and chart data. The code now normalises the database URL, guards the user loader, and the dashboard template uses explicit dictionary keys. | Complete in code; live confirmation needs production logs | Run `flask db upgrade` on Render and redeploy; see `SUBMISSION.md` | `tests/test_production_readiness.py::test_successful_login_renders_dashboard_without_server_error`, `test_invalid_login_does_not_create_a_session`, `test_deactivated_user_cannot_sign_in` |
+| Valid login must not return HTTP 500 | Login redirects to the dashboard; dashboard queries lifecycle columns and chart data. The code now normalises the database URL, guards the user loader, and the dashboard template uses explicit dictionary keys. | Complete and verified live | Production schema migrated to `9b1f3c7a2d4e`; live organizer and staff logins return 200 | `tests/test_production_readiness.py::test_successful_login_renders_dashboard_without_server_error`, `test_invalid_login_does_not_create_a_session`, `test_deactivated_user_cannot_sign_in`, `test_login_with_csrf_token` |
 | Public homepage must work at `/` | `app/routes/public.py` `home()`, registered in `app/__init__.py` as endpoint `home` | Complete | None | `tests/test_public_pages_and_discovery.py::test_public_landing_calendar_and_event_detail_render`; `tests/test_production_readiness.py::test_anonymous_homepage_is_public`, `test_authenticated_homepage_redirects_to_dashboard` |
 | Do not hide exceptions with broad `try/except` | Error handlers log with `exc_info`; service exceptions are typed; the only broad catch is the alert-count context processor, which logs the exception and degrades to `0` rather than hiding it. | Complete | None | Code review; `tests/test_auth_and_events.py::test_health_and_error_pages` |
 | Do not disable security to make errors disappear | CSRF stays enabled in production; secure cookies default on Render; role checks are server-side; no `WTF_CSRF_ENABLED=False` outside tests. | Complete | None | `tests/test_auth_and_events.py::test_csrf_enforced_when_enabled`; `tests/test_sessions_and_staff.py::test_staff_assignment_and_server_side_authorization` |
@@ -78,12 +78,12 @@ Status meanings:
 
 | Requirement | Implementation | Status | Evidence |
 |---|---|---|---|
-| Run the complete test suite on an isolated database | `tests/conftest.py` creates a temporary SQLite file per test, enables foreign keys, and never touches production | Complete | `36 passed` on the final run |
+| Run the complete test suite on an isolated database | `tests/conftest.py` creates a temporary SQLite file per test, enables foreign keys, and never touches production | Complete | `38 passed` on the final run |
 | Test auth, authorization, events, sessions, registrations, cancellation, expiry, confirmation, check-in, capacity, concurrency, audit, alerts, CSV, search, filter, pagination, dashboard, homepage, event details, errors | `tests/test_*.py` | Complete | See the test names in sections 1–3 |
 | Migration checks | Alembic upgrade/downgrade on a scratch database | Complete | Manual run, output recorded in the final report |
 | Application startup, route and template checks | `create_app()` + `app.jinja_env.get_template()` for all 26 templates + `app.url_map.iter_rules()` | Complete | Manual script, output recorded in the final report |
 | Static asset checks | `tests/test_production_readiness.py::test_static_assets_are_served` | Complete | Test passes |
-| Render/Neon/Gunicorn production configuration | `Procfile`, `config.py`, `run.py`, `SUBMISSION.md` | Complete in code; live deploy pending | `Procfile` contains `web: flask --app run.py db upgrade && gunicorn run:app`; `config.py` normalises `DATABASE_URL`; `SESSION_COOKIE_SECURE` defaults on Render |
+| Render/Neon/Gunicorn production configuration | `Procfile`, `config.py`, `run.py`, `SUBMISSION.md` | Complete and verified live | `Procfile` contains `web: flask --app run.py db upgrade && gunicorn run:app`; `config.py` normalises `DATABASE_URL`; `SESSION_COOKIE_SECURE` defaults on Render |
 | Never hardcode or print credentials | `config.py` reads environment variables; logging never prints `DATABASE_URL` or `SECRET_KEY`; `.env` is git-ignored | Complete | `git status` shows no `.env`; code review |
 | Prepare exact manual deployment steps | `SUBMISSION.md` deployment section | Complete | See `SUBMISSION.md` |
 
@@ -103,14 +103,11 @@ Status meanings:
 
 ## 8. Remaining Work That Requires the Repository Owner
 
-These are not code gaps. They need access or approval that the agent does not have:
+The production backend is now working. The remaining items are operational, not code gaps:
 
-1. **Apply the migration to the live Neon database.** Run `flask db upgrade` against the production
-   `DATABASE_URL` (or let the Render start command run it) before testing login on the live site.
-2. **Set/confirm Render environment variables:** `DATABASE_URL`, `SECRET_KEY`,
+1. **Keep the Render start command aligned with the `Procfile`:** `flask --app run.py db upgrade && gunicorn run:app`.
+2. **Set/confirm the remaining Render environment variables:** `SECRET_KEY`,
    `RESERVATION_HOLD_MINUTES`, `APP_TIMEZONE`, and optionally `SESSION_COOKIE_SECURE`,
    `REMEMBER_COOKIE_SECURE`, `TRUST_PROXY`, `LOG_LEVEL`.
-3. **Record the live URL and real demo credentials in `SUBMISSION.md`.** The file currently has a
-   placeholder because no production credentials were available.
-4. **Verify the live login and homepage after deployment.** The local regression tests pass, but a
-   live check is the only way to confirm the production environment.
+3. **Change the demo passwords** if the public demo site will stay online after submission.
+4. **Optional:** add a Render Cron job for `flask expire-reservations` alongside the lazy expiry.

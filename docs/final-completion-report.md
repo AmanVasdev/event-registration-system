@@ -21,7 +21,7 @@ These are the checks that were run, not claims based on reading code.
 
 | Check | Command | Result |
 |---|---|---|
-| Full test suite | `.venv\Scripts\python.exe -m pytest -q` | **36 passed** in about 90 seconds |
+| Full test suite | `.venv\Scripts\python.exe -m pytest -q` | **38 passed** in about 107 seconds |
 | Migration upgrade | `flask --app run.py db upgrade` against a scratch SQLite database | Reached head `9b1f3c7a2d4e`; all seven tables and both audit triggers created |
 | Migration downgrade | `flask --app run.py db downgrade base` against the same scratch database | Returned to an empty schema with only `alembic_version` left |
 | Migration parity | `flask --app run.py db check` against the migrated scratch database | `No new upgrade operations detected.` |
@@ -49,32 +49,63 @@ production Neon database was never used for destructive testing.
 | 9 | Immutable registration history | `app/models/registration_history.py`, `app/services/registration_service.py`, migration `9b1f3c7a2d4e` | `test_legal_and_illegal_transitions_and_audit_history`, `test_registration_history_is_immutable` | Complete |
 | 10 | Capacity alerts with dismiss and reappear | `app/services/capacity_alert_service.py`, `app/routes/alerts.py`, `app/templates/alerts/list.html` | `test_capacity_alert_lifecycle_dismiss_and_reappear` | Complete |
 
-## 4. Production Login 500 and Homepage 404
+## 4. Production Login 500, Homepage 404 and Missing Schema
 
-### Live incident found on 12 December 2026
+### What was found on 12 December 2026
 
-The deployed site was checked directly, not assumed:
-
-- `/health` returned `200` with `{"status":"success"}`.
-- `/login` returned `200`.
-- `/` redirected to `/public/events`, which returned `500`.
-- `/health/db` (new code) returned `503` with `stage: "connect"` and
-  `error_type: "OperationalError"`.
-
-The full database error was:
+The deployed site was checked directly, not assumed. The first live failure was a stale Neon
+password in Render's `DATABASE_URL` (`password authentication failed for user 'neondb_owner'`).
+After that credential was corrected, the next error was:
 
 ```text
-password authentication failed for user 'neondb_owner'
+psycopg.errors.UndefinedTable: relation "registrations" does not exist
 ```
 
-It failed on all three IPv4 addresses for the Neon host. IPv6 was unreachable from Render, but
-IPv4 TCP connectivity was confirmed separately, so the network path was fine. The actual blocker is
-the **database password in the Render `DATABASE_URL` environment variable**. It is stale or was
-rotated in Neon. This is a deployment configuration problem, not a Flask route or template bug.
+The production database was inspected with the same `DATABASE_URL` used by Render:
 
-The code is deployed and the new UI is live. The remaining step is to put the current Neon
-connection string into Render's `DATABASE_URL` and redeploy. After that, `/health/db` should return
-`{"status":"success","database":"ok","migration_revision":"9b1f3c7a2d4e"}`.
+- host: `ep-long-wildflower-bihn11ha-pooler.c-5.ap-southeast-1.aws.neon.tech`
+- database: `neondb`
+- schema: `public`
+- tables before migration: **none**
+- `alembic_version`: **missing**
+
+So the migrations had never been applied to this Neon database. It was not a different branch with
+data; it was an empty `neondb` database. The existing migration chain was applied to that same
+database. No tables were dropped, truncated or reset, and no records were deleted.
+
+### Migration result
+
+- Applied revision: **`9b1f3c7a2d4e`**
+- Tables created: `users`, `events`, `sessions`, `registrations`, `staff_assignments`,
+  `registration_history`, `capacity_alerts`, `alembic_version`
+- `flask db check`: **No new upgrade operations detected.**
+- Audit triggers present: `registration_history_no_update`, `registration_history_no_delete`
+- Key indexes present: `unique_active_attendee_per_session`,
+  `unique_unresolved_capacity_alert`, `ix_events_archived_start`,
+  `ix_registrations_session_status`, `ix_registrations_expires_reserved`,
+  `ix_registrations_checked_in_at`
+- Key constraints present: `check_user_role`, `check_event_dates`, `check_session_capacity`,
+  `check_session_time`, `check_registration_status`
+
+### Live verification after migration
+
+| Route | Result |
+|---|---|
+| `/` | `200` |
+| `/public/events` | `200` |
+| `/login` | `200` |
+| Organizer login → `/organizer` | `200` |
+| Staff login → `/staff` | `200` |
+| `/events`, `/sessions`, `/registrations`, `/alerts` | `200` |
+| `/sessions/1/export-csv` | `200`, valid CSV with demo rows |
+| `/health` | `200` |
+| `/health/db` | `200`, revision `9b1f3c7a2d4e` |
+| Unknown URL | `404` |
+| Staff opening `/organizer` | `403` |
+
+Reservation expiry was tested live: a seeded `reserved` registration with a past `expires_at`
+became `expired` after a public page load, and the audit history recorded `reserved -> expired`
+with the automatic-expiry note.
 
 ### Homepage 404
 
@@ -92,12 +123,11 @@ Tests cover both cases.
 
 The post-login path was also hardened:
 
-1. The production database may have been behind the code. Login itself only reads the `users`
-   table. The redirect target (`/dashboard` -> `/organizer`) queries `checked_in_at`, `expired_at`
-   and the capacity-alert tables. If migration `4f67867e06df` had not been applied on Neon, those
-   queries would raise `UndefinedColumn` and return 500 after a successful login. The migration is
-   now part of the repository, and the `Procfile` runs `flask --app run.py db upgrade` before
-   Gunicorn.
+1. The production database was behind the code. Login itself only reads the `users` table. The
+   redirect target (`/dashboard` -> `/organizer`) queries `checked_in_at`, `expired_at` and the
+   capacity-alert tables. With the schema missing, those queries raised `UndefinedTable` and
+   returned 500 after a successful login. The migration chain is now applied, and the `Procfile`
+   runs `flask --app run.py db upgrade` before Gunicorn.
 2. The dashboard template had a Jinja dictionary bug. During the redesign,
    `data.charts.status.values` resolved to the dictionary's `values` method instead of the `"values"`
    key, which raised `TypeError` on the dashboard. It now uses explicit key lookup
@@ -107,10 +137,6 @@ The post-login path was also hardened:
 The database URL is also normalised to `postgresql+psycopg://` so the installed psycopg 3 driver is
 used explicitly. The user loader now rejects deactivated accounts, and the login route clears the
 anonymous session before signing in.
-
-**What still needs the owner:** update the Render `DATABASE_URL` with the current Neon password,
-redeploy, and check the live login. Without the correct database credentials, no application code
-can make the live site work.
 
 ## 5. UI Redesign
 
@@ -153,7 +179,7 @@ touched.
 
 ## 7. Tests Added in This Pass
 
-The suite grew from 17 to 36 tests. New coverage includes:
+The suite grew from 17 to 38 tests. New coverage includes:
 
 - public landing page, event calendar, event detail and reservation page;
 - public search and category filtering;
@@ -191,22 +217,17 @@ was used. The final documentation and test additions are committed separately fr
 
 ## 10. Remaining Limitations and Owner Actions
 
-1. **Update the Render `DATABASE_URL`.** The live site is deployed, but the database password in
-   Render is stale. Neon returns `password authentication failed for user 'neondb_owner'`. Copy the
-   current connection string from the Neon dashboard into Render's `DATABASE_URL`, save, and
-   redeploy. This is the only blocker for the live site.
-2. **Verify the live site after the credential update.** `/health/db` should return
-   `{"status":"success","database":"ok","migration_revision":"9b1f3c7a2d4e"}`. Then check `/`,
-   `/public/events`, `/login`, the organizer dashboard and the staff dashboard.
-3. **Apply the migration if the revision is older.** The `Procfile` runs
-   `flask --app run.py db upgrade` before Gunicorn. If Render has a custom start command in the
-   dashboard, update it to the same value or run the command in a Render shell.
+1. **The live site is working.** `/health/db` returns
+   `{"status":"success","database":"ok","migration_revision":"9b1f3c7a2d4e"}`, and the homepage,
+   public events, login, organizer dashboard and staff dashboard were verified live.
+2. **Demo credentials are recorded in `SUBMISSION.md`.** They are demo accounts on the public demo
+   site; change the passwords if the site is kept online after submission.
+3. **Keep the Render start command aligned with the `Procfile`.** It should be
+   `flask --app run.py db upgrade && gunicorn run:app`, so future migrations run on deploy.
 4. **Set the remaining Render environment variables.** `SECRET_KEY`, `RESERVATION_HOLD_MINUTES`,
    `APP_TIMEZONE`; optionally `SESSION_COOKIE_SECURE`, `REMEMBER_COOKIE_SECURE`, `TRUST_PROXY`,
    `LOG_LEVEL`.
-5. **Record real demo credentials and the live URL in `SUBMISSION.md`.** The file has placeholders
-   because no production credentials were available.
-6. **Optional stretch features** (QR badges, waitlists, email, speakers, multi-track, sponsors,
+5. **Optional stretch features** (QR badges, waitlists, email, speakers, multi-track, sponsors,
    surveys, pricing) were deliberately not built. The public self-service event page was the one
    stretch idea that was implemented.
 
