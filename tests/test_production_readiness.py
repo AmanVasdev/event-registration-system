@@ -28,6 +28,13 @@ def test_safe_db_error_redacts_credentials():
     assert "db.example.com" in message
 
 
+def test_health_net_reports_missing_host_for_sqlite(client):
+    response = client.get("/health/net")
+    assert response.status_code == 503
+    payload = response.get_json()
+    assert payload["stage"] == "host"
+
+
 def test_health_db_reports_missing_migration_table(client):
     response = client.get("/health/db")
     assert response.status_code == 503
