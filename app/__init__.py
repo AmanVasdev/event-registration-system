@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import datetime
 
 from flask import Flask, jsonify, render_template, request
@@ -23,6 +24,22 @@ from app.utils.datetime_utils import (
     format_month,
     format_time,
 )
+
+
+def _safe_db_error(exc: Exception) -> str:
+    """Return a short database error with credentials removed.
+
+    The health endpoint is public, so it must never echo a connection string.
+    The full exception still goes to the Render log.
+    """
+    message = str(exc)
+    message = re.sub(
+        r"(postgres(?:ql)?(?:\+\w+)?://)[^@\s]+@",
+        r"\1***@",
+        message,
+    )
+    message = re.sub(r"(password=)[^\s&]+", r"\1***", message, flags=re.IGNORECASE)
+    return message[:400]
 
 
 def create_app(test_config=None):
@@ -178,6 +195,7 @@ def create_app(test_config=None):
                 "database": "unreachable",
                 "stage": "connect",
                 "error_type": type(exc).__name__,
+                "error": _safe_db_error(exc),
             }), 503
 
         try:
@@ -191,6 +209,7 @@ def create_app(test_config=None):
                 "database": "ok",
                 "stage": "migration",
                 "error_type": type(exc).__name__,
+                "error": _safe_db_error(exc),
             }), 503
 
         return jsonify({

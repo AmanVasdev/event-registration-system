@@ -1,5 +1,6 @@
 from sqlalchemy import text
 
+from app import _safe_db_error
 from app.extensions import db
 from app.models import User
 from tests.conftest import login_as
@@ -13,6 +14,18 @@ def test_static_assets_are_served(client):
     js = client.get("/static/js/app.js")
     assert js.status_code == 200
     assert b"prefers-reduced-motion" in js.data
+
+
+def test_safe_db_error_redacts_credentials():
+    message = _safe_db_error(
+        Exception(
+            "could not connect to postgresql://user:secret@db.example.com/app "
+            "password=secret"
+        )
+    )
+    assert "secret" not in message
+    assert "***" in message
+    assert "db.example.com" in message
 
 
 def test_health_db_reports_missing_migration_table(client):
