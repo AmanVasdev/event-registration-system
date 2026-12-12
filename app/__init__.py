@@ -167,17 +167,32 @@ def create_app(test_config=None):
 
     @app.get("/health/db")
     def health_db():
+        # Keep the public response free of connection strings and credentials.
+        # The full exception is written to the Render log for diagnosis.
         try:
             db.session.execute(text("SELECT 1"))
+        except SQLAlchemyError as exc:
+            app.logger.error("Database connection check failed: %s", exc)
+            return jsonify({
+                "status": "error",
+                "database": "unreachable",
+                "stage": "connect",
+                "error_type": type(exc).__name__,
+            }), 503
+
+        try:
             revision = db.session.execute(
                 text("SELECT version_num FROM alembic_version")
             ).scalar()
         except SQLAlchemyError as exc:
-            app.logger.error("Database health check failed: %s", exc)
+            app.logger.error("Migration revision query failed: %s", exc)
             return jsonify({
                 "status": "error",
-                "database": "unreachable",
+                "database": "ok",
+                "stage": "migration",
+                "error_type": type(exc).__name__,
             }), 503
+
         return jsonify({
             "status": "success",
             "database": "ok",

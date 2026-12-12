@@ -15,6 +15,15 @@ def test_static_assets_are_served(client):
     assert b"prefers-reduced-motion" in js.data
 
 
+def test_health_db_reports_missing_migration_table(client):
+    response = client.get("/health/db")
+    assert response.status_code == 503
+    payload = response.get_json()
+    assert payload["database"] == "ok"
+    assert payload["stage"] == "migration"
+    assert payload["error_type"] == "OperationalError"
+
+
 def test_health_db_reports_migration_revision(client):
     db.session.execute(
         text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)")
