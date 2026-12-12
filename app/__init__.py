@@ -235,8 +235,13 @@ def create_app(test_config=None):
                 "port": sockaddr[1],
             }
             try:
-                with socket.create_connection(sockaddr, timeout=5):
+                sock = socket.socket(family, socktype, proto)
+                sock.settimeout(5)
+                try:
+                    sock.connect(sockaddr)
                     entry["ok"] = True
+                finally:
+                    sock.close()
             except OSError as exc:
                 entry["ok"] = False
                 entry["error_type"] = type(exc).__name__
