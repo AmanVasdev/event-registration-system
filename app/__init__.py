@@ -41,7 +41,7 @@ def _safe_db_error(exc: Exception) -> str:
         message,
     )
     message = re.sub(r"(password=)[^\s&]+", r"\1***", message, flags=re.IGNORECASE)
-    return message[:400]
+    return message[:1500]
 
 
 def create_app(test_config=None):
